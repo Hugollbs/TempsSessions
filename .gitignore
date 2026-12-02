@@ -1,0 +1,10 @@
+# Fichiers locaux, jamais commités
+JOURNAL.md
+
+# Build
+.build/
+build/
+*.xcodeproj/xcuserdata/
+
+# macOS
+.DS_Store
