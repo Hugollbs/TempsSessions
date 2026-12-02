@@ -1,9 +1,11 @@
 import AppKit
 import TempsSessionsCore
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var tracker: SessionTracker!
     private let hotkeys = HotkeyManager()
+    private let widget = WidgetController()
     private var heartbeatTimer: Timer?
 
     /// Intervalle du « signe de vie » qui borne la perte de données en cas de plantage.
@@ -19,7 +21,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             reportError("raccourcis indisponibles : \(hotkeys.failedLetters.joined(separator: ", "))")
         }
         heartbeatTimer = Timer.scheduledTimer(withTimeInterval: heartbeatInterval, repeats: true) { [weak self] _ in
-            self?.tracker.heartbeat()
+            // Le minuteur est planifié sur la boucle principale : on est bien sur le thread principal.
+            MainActor.assumeIsolated { self?.tracker.heartbeat() }
         }
     }
 
@@ -59,6 +62,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func didChange(_ change: TrackerChange?) {
         guard let change else { return }
         debugLog("changement : \(change)")
+        widget.show(.make(for: change, now: Date()))
     }
 
     // MARK: - Utilitaires
