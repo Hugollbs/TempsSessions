@@ -1,4 +1,8 @@
-import TempsSessionsCore
+import AppKit
 
-// Point d'entrée provisoire : l'app arrive aux étapes suivantes.
-print("Temps Sessions : \(Category.allCases.count) catégories")
+let application = NSApplication.shared
+let delegate = AppDelegate()
+application.delegate = delegate
+// .accessory : pas d'icône dans le Dock, l'app vit dans la barre de menu.
+application.setActivationPolicy(.accessory)
+application.run()
