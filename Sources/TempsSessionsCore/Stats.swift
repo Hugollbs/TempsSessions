@@ -3,8 +3,8 @@ import Foundation
 public enum Stats {
     /// Temps par catégorie dans `interval`. Une session à cheval sur la borne
     /// (ex. minuit) n'est comptée que pour la partie qui est dans l'intervalle.
-    public static func totals(of sessions: [Session], in interval: DateInterval, now: Date) -> [Category: TimeInterval] {
-        var result: [Category: TimeInterval] = [:]
+    public static func totals(of sessions: [Session], in interval: DateInterval, now: Date) -> [SessionCategory: TimeInterval] {
+        var result: [SessionCategory: TimeInterval] = [:]
         for session in sessions {
             let start = max(session.start, interval.start)
             let end = min(session.end ?? now, interval.end)

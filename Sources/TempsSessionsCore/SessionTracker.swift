@@ -30,7 +30,7 @@ public final class SessionTracker {
     public var current: Session? { sessions.last(where: { $0.isRunning }) }
 
     @discardableResult
-    public func start(_ category: Category) -> TrackerChange {
+    public func start(_ category: SessionCategory) -> TrackerChange {
         if let running = current, running.category == category {
             return .alreadyRunning(running)
         }

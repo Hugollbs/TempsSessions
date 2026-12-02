@@ -11,7 +11,7 @@ enum PreviewRenderer {
         let earlier = now.addingTimeInterval(-42 * 60)
         let echecs = Session(category: .echecs, start: earlier, end: now)
 
-        var samples: [WidgetContent] = Category.allCases.map { category in
+        var samples: [WidgetContent] = SessionCategory.allCases.map { category in
             WidgetContent.make(
                 for: .started(Session(category: category, start: now), previous: category == .echecs ? nil : echecs),
                 now: now)

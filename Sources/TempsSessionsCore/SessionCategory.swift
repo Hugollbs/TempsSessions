@@ -2,7 +2,7 @@ import Foundation
 
 /// Les catégories de session. Les `rawValue` sont écrites dans le fichier de données :
 /// ne pas les renommer, sinon les anciennes sessions deviennent illisibles.
-public enum Category: String, CaseIterable, Codable, Identifiable {
+public enum SessionCategory: String, CaseIterable, Codable, Identifiable {
     case divertissement
     case echecs
     case n7
