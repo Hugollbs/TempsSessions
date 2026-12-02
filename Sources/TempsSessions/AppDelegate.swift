@@ -9,12 +9,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusMenu: StatusMenuController?
     private var heartbeatTimer: Timer?
     private var absenceObservers: [NSObjectProtocol] = []
+    /// Tenu pendant toute la vie de l'app : empêche une seconde instance d'écraser les données.
+    private var instanceLock: InstanceLock?
+    private var lastSaveError: String?
 
     /// Intervalle du « signe de vie » qui borne la perte de données en cas de plantage.
     private let heartbeatInterval: TimeInterval = 60
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let dataFolder = JSONFileStorage.defaultDirectory()
+        instanceLock = InstanceLock(directory: dataFolder)
+        guard instanceLock != nil else {
+            showAlert(title: "Temps Sessions est déjà lancée",
+                      message: "Une autre instance utilise ce dossier de données :\n\(dataFolder.path)\n\nCette copie se ferme pour ne pas écraser l'historique.")
+            NSApp.terminate(nil)
+            return
+        }
         guard setUpTracker(dataFolder: dataFolder) else {
             NSApp.terminate(nil)
             return
@@ -25,14 +35,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         statusMenu = StatusMenuController(
             tracker: tracker, dataFolder: dataFolder,
-            failedShortcuts: { [weak self] in self?.hotkeys.failedLetters ?? [] },
+            warnings: { [weak self] in self?.currentWarnings() ?? [] },
             onStart: { [weak self] category in self?.start(category) },
             onStop: { [weak self] in self?.stop() })
         observeAbsence()
-        heartbeatTimer = Timer.scheduledTimer(withTimeInterval: heartbeatInterval, repeats: true) { [weak self] _ in
+        let timer = Timer(timeInterval: heartbeatInterval, repeats: true) { [weak self] _ in
             // Le minuteur est planifié sur la boucle principale : on est bien sur le thread principal.
             MainActor.assumeIsolated { self?.tracker.heartbeat() }
         }
+        // Mode .common : sinon le minuteur est suspendu tant qu'un menu de la barre est ouvert.
+        RunLoop.main.add(timer, forMode: .common)
+        heartbeatTimer = timer
     }
 
     /// Quitter l'app termine la session : sinon elle resterait ouverte jusqu'au prochain lancement.
@@ -45,13 +58,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func setUpTracker(dataFolder: URL) -> Bool {
         let storage = JSONFileStorage(directory: dataFolder)
         do {
-            tracker = try SessionTracker(storage: storage)
+            tracker = try SessionTracker(storage: storage, onSaveError: { [weak self] error in
+                self?.noteSaveError(error)
+            })
         } catch {
             showAlert(title: "Impossible de lire les données",
                       message: "\(error.localizedDescription)\n\nDossier : \(dataFolder.path)")
             return false
         }
-        tracker.onSaveError = { [weak self] error in self?.reportError("sauvegarde impossible : \(error)") }
         if let backup = storage.recoveredBackupURL {
             showAlert(title: "Fichier de données illisible",
                       message: "Il a été conservé ici, sans être effacé :\n\(backup.path)\n\nL'app repart avec un historique vide.")
@@ -110,6 +124,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             debugLog("session fermée (absence : \(reason))")
             statusMenu?.refresh()
         }
+    }
+
+    // MARK: - Avertissements visibles dans le menu
+
+    /// Une app de barre de menus n'a pas de console : ce qui va mal doit apparaître dans le menu.
+    private func currentWarnings() -> [String] {
+        var warnings: [String] = []
+        if !hotkeys.failedLetters.isEmpty {
+            warnings.append("Raccourcis indisponibles : \(hotkeys.failedLetters.joined(separator: ", "))")
+        }
+        if let lastSaveError {
+            warnings.append("Sauvegarde impossible : \(lastSaveError)")
+        }
+        return warnings
+    }
+
+    private func noteSaveError(_ error: Error) {
+        lastSaveError = error.localizedDescription
+        reportError("sauvegarde impossible : \(error)")
     }
 
     // MARK: - Utilitaires

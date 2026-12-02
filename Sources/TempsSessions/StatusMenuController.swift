@@ -15,7 +15,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let tracker: SessionTracker
     private let dataFolder: URL
-    private let failedShortcuts: () -> [String]
+    private let warnings: () -> [String]
     private let onStart: (SessionCategory) -> Void
     private let onStop: () -> Void
     private var refreshTimer: Timer?
@@ -23,11 +23,11 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
     /// Le libellé de la barre (durée en minutes) n'a pas besoin d'être plus fréquent.
     private let refreshInterval: TimeInterval = 15
 
-    init(tracker: SessionTracker, dataFolder: URL, failedShortcuts: @escaping () -> [String],
+    init(tracker: SessionTracker, dataFolder: URL, warnings: @escaping () -> [String],
          onStart: @escaping (SessionCategory) -> Void, onStop: @escaping () -> Void) {
         self.tracker = tracker
         self.dataFolder = dataFolder
-        self.failedShortcuts = failedShortcuts
+        self.warnings = warnings
         self.onStart = onStart
         self.onStop = onStop
         super.init()
@@ -38,9 +38,12 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         statusItem.button?.imagePosition = .imageLeading
         statusItem.button?.setAccessibilityLabel("Temps Sessions")
         refresh()
-        refreshTimer = Timer.scheduledTimer(withTimeInterval: refreshInterval, repeats: true) { [weak self] _ in
+        let timer = Timer(timeInterval: refreshInterval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.refresh() }
         }
+        // Mode .common : le libellé continue de se mettre à jour même menu ouvert.
+        RunLoop.main.add(timer, forMode: .common)
+        refreshTimer = timer
     }
 
     /// Met à jour l'icône : pastille colorée + nom + durée, ou anneau vide sans session.
@@ -91,9 +94,8 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         addStats(title: "Cette semaine", interval: Stats.thisWeek(now: now), now: now, to: menu)
         menu.addItem(.separator())
 
-        let failed = failedShortcuts()
-        if !failed.isEmpty {
-            menu.addItem(disabled("⚠︎ Raccourcis indisponibles : \(failed.joined(separator: ", "))"))
+        for warning in warnings() {
+            menu.addItem(disabled("⚠︎ \(warning)"))
         }
         let folder = NSMenuItem(title: "Ouvrir le dossier des données", action: #selector(openDataFolder), keyEquivalent: "")
         folder.target = self

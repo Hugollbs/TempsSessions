@@ -13,6 +13,9 @@ enum KeyboardLayout {
 
         let data = Unmanaged<CFData>.fromOpaque(property).takeUnretainedValue()
         let layout = unsafeBitCast(CFDataGetBytePtr(data), to: UnsafePointer<UCKeyboardLayout>.self)
+        // `layout` pointe dans `data`, lui-même rattaché à `source` : on les garde vivants
+        // jusqu'à la fin de la fonction, sinon ARC pourrait les libérer pendant la boucle.
+        defer { withExtendedLifetime((source, data)) {} }
 
         var map: [String: UInt32] = [:]
         for keyCode in 0..<UInt16(128) {

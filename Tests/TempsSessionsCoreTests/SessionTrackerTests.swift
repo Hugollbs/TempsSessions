@@ -72,11 +72,46 @@ final class SessionTrackerTests: XCTestCase {
         XCTAssertEqual(storage.saveCount, 0)
     }
 
-    func testHorlogeQuiReculeDonneUneDureeNulleJamaisNegative() {
+    func testHorlogeQuiReculeNeDonneJamaisUneFinAvantLeDebut() throws {
         tracker.start(.divertissement)
         clock.advance(-500) // ex. changement d'heure ou réglage manuel
         tracker.stop()
-        XCTAssertEqual(tracker.sessions[0].duration(at: clock.date), 0)
+        let session = tracker.sessions[0]
+        // `duration` est déjà bornée à 0 : on vérifie donc la date de fin elle-même.
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(session.end), session.start)
+    }
+
+    func testHeartbeatSansSessionNeSauvegardePas() {
+        tracker.heartbeat()
+        XCTAssertEqual(storage.saveCount, 0)
+    }
+
+    func testReparationDePlusieursSessionsOuvertesEtLastSeenAvantStart() throws {
+        let start = Date(timeIntervalSince1970: 9_000)
+        let weird = Session(category: .ae, start: start, end: nil, lastSeen: start.addingTimeInterval(-60))
+        let other = Session(category: .n7, start: start.addingTimeInterval(10), end: nil,
+                            lastSeen: start.addingTimeInterval(100))
+        let storage = MemoryStorage([weird, other])
+        let tracker = try SessionTracker(storage: storage, now: { start })
+
+        XCTAssertNil(tracker.current)
+        XCTAssertEqual(tracker.sessions[0].end, start, "jamais avant le début")
+        XCTAssertEqual(tracker.sessions[1].end, start.addingTimeInterval(100))
+    }
+
+    func testUneErreurDeSauvegardeDeLaReparationEstSignalee() throws {
+        struct DiskFull: Error {}
+        final class FailingStorage: SessionStorage {
+            let sessions: [Session]
+            init(_ sessions: [Session]) { self.sessions = sessions }
+            func load() throws -> [Session] { sessions }
+            func save(_ sessions: [Session]) throws { throw DiskFull() }
+        }
+        let start = Date(timeIntervalSince1970: 1_000)
+        var reported: Error?
+        _ = try SessionTracker(storage: FailingStorage([Session(category: .echecs, start: start)]),
+                               now: { start }, onSaveError: { reported = $0 })
+        XCTAssertTrue(reported is DiskFull)
     }
 
     func testChaqueActionEstSauvegardee() {

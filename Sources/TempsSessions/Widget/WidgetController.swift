@@ -23,7 +23,14 @@ final class WidgetController {
         model.content = content
         restartProgress(generation: current)
         panel.orderFrontRegardless()
-        model.isVisible = true
+        if !model.isVisible {
+            // La vue doit d'abord être rendue à l'état masqué, sinon l'animation d'entrée
+            // est sautée (surtout au tout premier affichage, quand la fenêtre vient d'être créée).
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.generation == current else { return }
+                self.model.isVisible = true
+            }
+        }
         announce(content)
 
         DispatchQueue.main.asyncAfter(deadline: .now() + holdDuration) { [weak self] in

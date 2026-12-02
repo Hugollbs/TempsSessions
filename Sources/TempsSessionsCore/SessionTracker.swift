@@ -20,9 +20,13 @@ public final class SessionTracker {
     private let now: () -> Date
 
     /// L'horloge est injectée (`now`) pour pouvoir tester sans attendre.
-    public init(storage: SessionStorage, now: @escaping () -> Date = Date.init) throws {
+    /// `onSaveError` est passé dès l'init : la sauvegarde de la réparation après plantage
+    /// (faite dans l'init) pourrait sinon échouer sans que personne ne le sache.
+    public init(storage: SessionStorage, now: @escaping () -> Date = Date.init,
+                onSaveError: ((Error) -> Void)? = nil) throws {
         self.storage = storage
         self.now = now
+        self.onSaveError = onSaveError
         self.sessions = try storage.load()
         repairOpenSessions()
     }

@@ -27,7 +27,11 @@ final class HotkeyManager {
         layoutObserver = DistributedNotificationCenter.default().addObserver(
             forName: Notification.Name(kTISNotifySelectedKeyboardInputSourceChanged as String),
             object: nil, queue: .main
-        ) { [weak self] _ in self?.registerAll() }
+        ) { [weak self] _ in
+            // La notification peut arriver avant que le système indique la nouvelle disposition :
+            // on laisse un court instant avant de relire les codes de touche.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self?.registerAll() }
+        }
     }
 
     deinit {
@@ -64,9 +68,12 @@ final class HotkeyManager {
     }
 
     private func registerAll() {
+        let keyCodes = KeyboardLayout.letterToKeyCode()
+        // Pas de disposition lisible (état transitoire) : on garde les raccourcis actuels
+        // plutôt que de tous les perdre.
+        if keyCodes.isEmpty, !references.isEmpty { return }
         unregisterAll()
         failedLetters = []
-        let keyCodes = KeyboardLayout.letterToKeyCode()
         for (index, binding) in bindings.enumerated() {
             guard let keyCode = keyCodes[binding.letter] else {
                 failedLetters.append(binding.letter)

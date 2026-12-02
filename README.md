@@ -34,8 +34,19 @@ Les lettres suivent **la disposition de ton clavier** (AZERTY, QWERTY…), y com
   et quand tu quittes l'app. Elle ne reprend pas toute seule : tu relances ta catégorie.
 - Si l'app plante ou si le Mac s'éteint, la session est terminée au dernier « signe de vie »
   (enregistré chaque minute), pas au moment du relancement.
+- Une seule instance par dossier de données : une seconde copie refuse de démarrer
+  (sinon les deux se réécriraient `sessions.json` et des sessions seraient perdues).
+- Si l'écriture sur le disque échoue, un avertissement `⚠︎` apparaît dans le menu.
 - L'icône de la barre de menus montre la catégorie et la durée. Son menu donne les totaux du jour
   et de la semaine, et permet de lancer ou d'arrêter une catégorie à la souris.
+
+## Limites connues
+
+- `⌃⌥` est aussi le modificateur de VoiceOver : les raccourcis peuvent entrer en conflit s'il est actif.
+- Un changement d'utilisateur rapide (sans verrouiller l'écran) ne ferme pas la session.
+- Les dates sont enregistrées à la seconde près.
+- Le fichier JSON est réécrit en entier à chaque changement et chaque minute : sans souci pour des
+  mois d'usage, mais il grossit sans limite.
 
 ## Installer
 
