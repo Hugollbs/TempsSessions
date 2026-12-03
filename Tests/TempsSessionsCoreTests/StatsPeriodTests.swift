@@ -88,7 +88,7 @@ final class StatsPeriodTests: XCTestCase {
         XCTAssertNil(StatsPeriod(kind: .all).comparisonInterval(now: now, calendar: calendar))
         let comparison = try XCTUnwrap(StatsPeriod(kind: .last7).comparisonInterval(now: now, calendar: calendar))
         XCTAssertEqual(comparison.start, date("2026-11-19T00:00:00Z"))
-        XCTAssertLessThanOrEqual(comparison.end, date("2026-11-26T00:00:00Z"))
+        XCTAssertEqual(comparison.end, date("2026-11-25T12:00:00Z"), "même durée écoulée que la période en cours")
     }
 
     // MARK: - Libellés

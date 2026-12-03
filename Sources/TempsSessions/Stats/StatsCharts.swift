@@ -153,11 +153,11 @@ struct HeatmapCard: View {
     private let accent = Color(hex: 0x0A84FF)
 
     var body: some View {
-        Card(title: "Rythme de la semaine") {
+        Card(title: "Rythme hebdomadaire") {
             VStack(alignment: .leading, spacing: 10) {
                 grid
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Rythme de la semaine")
+                    .accessibilityLabel("Rythme hebdomadaire")
                     .accessibilityValue(peakDescription)
                 legend
             }

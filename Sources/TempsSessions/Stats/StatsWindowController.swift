@@ -29,7 +29,8 @@ final class StatsWindowController: NSObject, NSWindowDelegate {
 
     /// Appelé quand une session démarre ou s'arrête.
     func refresh() {
-        guard window?.isVisible == true else { return }
+        // Une fenêtre minimisée n'est pas « visible » mais doit rester à jour.
+        guard let window, window.isVisible || window.isMiniaturized else { return }
         model.refresh()
     }
 

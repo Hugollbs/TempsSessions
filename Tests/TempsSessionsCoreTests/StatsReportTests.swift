@@ -189,4 +189,64 @@ final class StatsReportTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(StatsReport.percentChange(from: 200, to: 100)), -0.5, accuracy: 0.0001)
         XCTAssertNil(StatsReport.percentChange(from: 0, to: 100), "pas de division par zéro")
     }
+
+    // MARK: - Cas limites ajoutés après la relecture
+
+    func testSessionAChevalSurLeDebutDePeriodeEstCoupee() {
+        // Dimanche 29 nov. 23 h → lundi 30 nov. 01 h : seule l'heure dans la semaine compte.
+        let report = report([session(.n7, "2026-11-29T23:00:00Z", "2026-11-30T01:00:00Z")])
+        XCTAssertEqual(report.total, 3_600)
+        XCTAssertEqual(report.longest?.duration, 3_600, "la plus longue est aussi coupée")
+    }
+
+    func testSessionOuverteAChevalSurMinuit() {
+        // Ouverte depuis mardi 23 h, il est mercredi 12 h : 13 h au total, réparties sur 2 jours.
+        let report = report([session(.ae, "2026-12-01T23:00:00Z", nil)])
+        XCTAssertEqual(report.total, 13 * 3_600)
+        XCTAssertEqual(report.buckets[1].total, 3_600, "mardi : 23 h à minuit")
+        XCTAssertEqual(report.buckets[2].total, 12 * 3_600, "mercredi : minuit à 12 h")
+    }
+
+    func testBarresParSemaineGardentTouteLeTempsMemeSiLaPeriodeCommenceEnMilieuDeSemaine() {
+        // Du mercredi 4 nov. au mercredi 30 déc. : plus de 45 jours, donc des barres par semaine.
+        let interval = DateInterval(start: date("2026-11-04T00:00:00Z"), end: date("2026-12-30T00:00:00Z"))
+        let sessions = [
+            session(.echecs, "2026-11-04T10:00:00Z", "2026-11-04T11:00:00Z"), // 1re semaine, partielle
+            session(.echecs, "2026-11-09T10:00:00Z", "2026-11-09T12:00:00Z"),
+            session(.echecs, "2026-12-29T10:00:00Z", "2026-12-29T10:30:00Z"), // dernière semaine, partielle
+        ]
+        let report = report(sessions, interval: interval, now: "2027-01-05T00:00:00Z")
+        XCTAssertEqual(report.bucketSize, .week)
+        XCTAssertEqual(report.buckets.reduce(0) { $0 + $1.total }, report.total, "aucune seconde perdue")
+        XCTAssertEqual(report.total, 3_600 + 7_200 + 1_800)
+        XCTAssertEqual(report.buckets.first?.total, 3_600)
+    }
+
+    func testBarresParMoisGardentTouteLeTemps() {
+        let interval = DateInterval(start: date("2026-01-15T00:00:00Z"), end: date("2026-12-31T00:00:00Z"))
+        let sessions = [
+            session(.n7, "2026-01-20T10:00:00Z", "2026-01-20T11:00:00Z"),
+            session(.n7, "2026-06-10T10:00:00Z", "2026-06-10T10:30:00Z"),
+        ]
+        let report = report(sessions, interval: interval, now: "2027-01-05T00:00:00Z")
+        XCTAssertEqual(report.bucketSize, .month)
+        XCTAssertEqual(report.buckets.reduce(0) { $0 + $1.total }, 5_400)
+    }
+
+    func testLeDimancheEstLaDerniereLigneDeLaHeatmapQuandLaSemaineCommenceLeLundi() {
+        let report = report([session(.divertissement, "2026-12-06T15:00:00Z", "2026-12-06T16:00:00Z")],
+                            now: "2026-12-07T00:00:00Z")
+        XCTAssertEqual(report.heatmap[6][15], 3_600)
+        XCTAssertEqual(report.heatmap[0][15], 0)
+    }
+
+    func testLeDimancheEstLaPremiereLigneQuandLaSemaineCommenceLeDimanche() {
+        var sunday = calendar
+        sunday.firstWeekday = 1
+        let interval = DateInterval(start: date("2026-11-29T00:00:00Z"), end: date("2026-12-06T00:00:00Z"))
+        let report = StatsReport.make(
+            sessions: [session(.divertissement, "2026-11-29T15:00:00Z", "2026-11-29T16:00:00Z")],
+            interval: interval, now: date("2026-12-06T00:00:00Z"), calendar: sunday)
+        XCTAssertEqual(report.heatmap[0][15], 3_600)
+    }
 }

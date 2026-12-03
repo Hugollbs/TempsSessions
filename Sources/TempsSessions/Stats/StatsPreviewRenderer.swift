@@ -62,7 +62,7 @@ enum SampleData {
 @MainActor
 enum StatsPreviewRenderer {
     static func render(to directory: URL) throws {
-        let calendar = Calendar.current
+        let calendar = StatsViewModel.mondayCalendar()
         let now = Date()
         let sample = SampleData.sessions(endingAt: now, calendar: calendar)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

@@ -54,7 +54,7 @@ public enum DayPart: String, CaseIterable {
 }
 
 public struct HeatSlot: Equatable {
-    /// 0 = premier jour de la semaine du calendrier (lundi en France).
+    /// 0 = premier jour de la semaine du calendrier (forcée au lundi par l'app).
     public let weekdayIndex: Int
     public let hour: Int
     public let duration: TimeInterval

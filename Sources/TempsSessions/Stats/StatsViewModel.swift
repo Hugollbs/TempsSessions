@@ -17,8 +17,16 @@ final class StatsViewModel: ObservableObject {
     private let nowProvider: () -> Date
     private(set) var firstSession: Date?
 
+    /// Interface en français : la semaine commence le lundi quelle que soit la région du Mac
+    /// (sinon « Cette semaine » changerait de sens sur un Mac réglé en région US).
+    nonisolated static func mondayCalendar() -> Calendar {
+        var calendar = Calendar.current
+        calendar.firstWeekday = 2
+        return calendar
+    }
+
     init(sessionsProvider: @escaping () -> [Session], nowProvider: @escaping () -> Date = Date.init,
-         calendar: Calendar = .current, period: StatsPeriod = StatsPeriod(kind: .week)) {
+         calendar: Calendar = StatsViewModel.mondayCalendar(), period: StatsPeriod = StatsPeriod(kind: .week)) {
         self.sessionsProvider = sessionsProvider
         self.nowProvider = nowProvider
         self.calendar = calendar
