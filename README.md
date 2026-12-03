@@ -40,6 +40,16 @@ Les lettres suivent **la disposition de ton clavier** (AZERTY, QWERTY…), y com
 - L'icône de la barre de menus montre la catégorie et la durée. Son menu donne les totaux du jour
   et de la semaine, et permet de lancer ou d'arrêter une catégorie à la souris.
 
+## Statistiques
+
+Menu de la barre → **Statistiques…** ouvre un tableau de bord (clair ou sombre selon ton Mac).
+
+- **Périodes :** jour, semaine, mois (navigables avec ‹ › ou les flèches ← →), 7 jours, 30 jours, tout, ou dates personnalisées.
+- **Chiffres clés :** temps total, nombre de sessions, durée moyenne, plus longue session, avec l'évolution par rapport à la période précédente.
+- **Répartition** par catégorie (part, durée, moment de la journée habituel), **évolution** en barres empilées (survole une barre pour le détail), **rythme de la semaine** (jour × heure), et **À retenir** (meilleur jour, pic d'activité, série de jours consécutifs, jours actifs, moyenne).
+
+Les heures affichées sont dans le fuseau de ton Mac.
+
 ## Limites connues
 
 - `⌃⌥` est aussi le modificateur de VoiceOver : les raccourcis peuvent entrer en conflit s'il est actif.
@@ -69,6 +79,11 @@ Tout reste **en local**, rien n'est envoyé sur le réseau. Les sessions sont da
 ```
 ~/Library/Application Support/TempsSessions/sessions.json
 ```
+
+Les heures y sont en **UTC** (le `Z` final) : en hiver en France, `09:52:12Z` veut dire 10:52. C'est voulu, l'app convertit à l'affichage.
+
+Au premier lancement de chaque nouvelle version, une copie de l'historique est faite dans
+`sauvegardes/sessions-v<version>.json` (même dossier) avant toute écriture : une mise à jour ne perd donc pas tes sessions.
 
 Si ce fichier devient illisible, il n'est jamais écrasé : il est renommé `sessions.illisible-<date>.json`
 et l'app repart d'un historique vide.
