@@ -13,6 +13,8 @@ public final class JSONFileStorage: SessionStorage {
     public private(set) var recoveredBackupURL: URL?
     /// Nombre de sessions d'une ancienne catégorie converties (et réécrites) au dernier `load()`.
     public private(set) var migratedSessionCount = 0
+    /// Écriture du fichier, remplaçable par les tests pour simuler un disque plein.
+    var writeFile: (Data, URL) throws -> Void = { data, url in try data.write(to: url, options: .atomic) }
 
     public init(directory: URL) {
         self.fileURL = directory.appendingPathComponent("sessions.json")
@@ -87,7 +89,7 @@ public final class JSONFileStorage: SessionStorage {
             at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         let data = try Self.makeEncoder().encode(sessions)
         // `.atomic` écrit dans un fichier temporaire puis le renomme : jamais de fichier à moitié écrit.
-        try data.write(to: fileURL, options: .atomic)
+        try writeFile(data, fileURL)
     }
 
     /// Copie `sessions.json` dans `sauvegardes/sessions-v<version>.json`, une seule fois par version.

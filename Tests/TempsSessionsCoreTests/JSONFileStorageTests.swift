@@ -214,4 +214,18 @@ final class JSONFileStorageTests: XCTestCase {
         XCTAssertTrue(try storage.load().isEmpty, "le second ne doit pas faire échouer le lancement")
         XCTAssertEqual(fichiers(dans: directory).filter { $0.hasPrefix("sessions.illisible") }.count, 2)
     }
+
+    /// Le vrai scénario du bug 1.1.1 : renommer marche (pas besoin de place), écrire non (disque plein).
+    func testDisquePleinPendantLaMigrationNeMetPasLeFichierSainDeCote() throws {
+        let storage = JSONFileStorage(directory: directory)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Data(fichierDeLaVersion1_0_0.utf8).write(to: storage.fileURL)
+        storage.writeFile = { _, _ in throw CocoaError(.fileWriteOutOfSpace) }
+
+        XCTAssertThrowsError(try storage.load())
+        XCTAssertNil(storage.recoveredBackupURL)
+        XCTAssertFalse(fichiers(dans: directory).contains { $0.hasPrefix("sessions.illisible") })
+        let surDisque = try String(contentsOf: storage.fileURL, encoding: .utf8)
+        XCTAssertTrue(surDisque.contains("clubZik"), "le fichier d'origine est intact, à sa place")
+    }
 }

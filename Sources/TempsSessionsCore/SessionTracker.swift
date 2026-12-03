@@ -18,14 +18,22 @@ public final class SessionTracker {
 
     private let storage: SessionStorage
     private let now: () -> Date
+    /// Horloge monotone (temps écoulé depuis le démarrage du Mac, hors veille). Contrairement à
+    /// l'heure du Mac, elle ne saute jamais quand on change l'heure : c'est elle qui mesure les durées.
+    private let uptime: () -> TimeInterval
+    /// Valeur de l'horloge monotone au début de la session en cours. Gardée en mémoire seulement :
+    /// une session ne survit jamais à l'app (elle est réparée au lancement suivant).
+    private var currentStartUptime: TimeInterval?
 
     /// L'horloge est injectée (`now`) pour pouvoir tester sans attendre.
     /// `onSaveError` est passé dès l'init : la sauvegarde de la réparation après plantage
     /// (faite dans l'init) pourrait sinon échouer sans que personne ne le sache.
     public init(storage: SessionStorage, now: @escaping () -> Date = Date.init,
+                uptime: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
                 onSaveError: ((Error) -> Void)? = nil) throws {
         self.storage = storage
         self.now = now
+        self.uptime = uptime
         self.onSaveError = onSaveError
         self.sessions = try storage.load()
         repairOpenSessions()
@@ -40,10 +48,11 @@ public final class SessionTracker {
         }
         let instant = now()
         let closed = closeCurrent(at: instant)
-        // Si l'horloge a reculé, la nouvelle session commence au plus tôt à la fin de la dernière :
-        // deux sessions ne se chevauchent jamais (sinon le temps serait compté deux fois).
-        let latestEnd = sessions.compactMap(\.end).max() ?? instant
-        let session = Session(category: category, start: max(instant, latestEnd))
+        // Le début suit l'heure du Mac telle qu'elle est maintenant. Si l'heure a reculé pendant la
+        // session précédente, les deux peuvent se chevaucher, au plus de la durée du recul : c'est
+        // borné, alors que repousser le début propageait une heure fausse à toutes les sessions.
+        let session = Session(category: category, start: instant)
+        currentStartUptime = uptime()
         sessions.append(session)
         persist()
         return .started(session, previous: closed)
@@ -59,21 +68,28 @@ public final class SessionTracker {
     /// À appeler régulièrement : mémorise que l'app est vivante pendant la session en cours.
     public func heartbeat() {
         guard let index = sessions.lastIndex(where: { $0.isRunning }) else { return }
-        // `max` avec l'ancienne valeur : si l'horloge recule, le temps déjà vécu n'est pas effacé.
-        sessions[index].lastSeen = max(sessions[index].lastSeen, now())
+        sessions[index].lastSeen = measuredEnd(of: sessions[index], wallClock: now())
         persist()
     }
 
     // MARK: - Privé
 
-    /// Ferme la session ouverte. La fin n'est jamais avant le dernier signe de vie (lui-même jamais
-    /// avant le début), même si l'horloge recule.
+    /// Ferme la session ouverte à « début + temps vraiment écoulé ».
     private func closeCurrent(at instant: Date) -> Session? {
         guard let index = sessions.lastIndex(where: { $0.isRunning }) else { return nil }
-        let end = max(instant, sessions[index].lastSeen, sessions[index].start)
+        let end = measuredEnd(of: sessions[index], wallClock: instant)
         sessions[index].end = end
         sessions[index].lastSeen = end
+        currentStartUptime = nil
         return sessions[index]
+    }
+
+    /// « Début + temps écoulé selon l'horloge monotone » : juste même si l'heure du Mac a sauté
+    /// en avant ou en arrière pendant la session. Sans repère monotone (cas qui ne devrait pas
+    /// arriver), on retombe sur l'heure du Mac, jamais avant le début.
+    private func measuredEnd(of session: Session, wallClock: Date) -> Date {
+        guard let startUptime = currentStartUptime else { return max(session.start, wallClock) }
+        return session.start.addingTimeInterval(max(0, uptime() - startUptime))
     }
 
     /// Au lancement, une session encore ouverte vient d'un plantage ou d'une extinction :
