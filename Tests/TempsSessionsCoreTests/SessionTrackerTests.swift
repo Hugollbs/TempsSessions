@@ -142,4 +142,32 @@ final class SessionTrackerTests: XCTestCase {
         tracker.heartbeat()
         XCTAssertEqual(tracker.current?.lastSeen, clock.date)
     }
+
+    // MARK: - Horloge qui recule (réglage manuel, correction réseau) — bug trouvé en 1.1.1
+
+    func testUneHorlogeQuiReculeNeFaitPasPerdreLeTempsDejaVecu() {
+        tracker.start(.ae)
+        clock.advance(600)
+        tracker.heartbeat()
+        clock.advance(-3_600) // l'heure du Mac recule d'une heure
+        tracker.heartbeat()
+        let change = tracker.stop()
+
+        guard case let .stopped(session) = change else { return XCTFail("attendu .stopped") }
+        XCTAssertEqual(session.end?.timeIntervalSince(session.start), 600, "les 10 min déjà vécues sont gardées")
+    }
+
+    func testUneHorlogeQuiReculeNeCreePasDeChevauchement() throws {
+        tracker.start(.ae)
+        clock.advance(600)
+        tracker.heartbeat()
+        clock.advance(-3_600)
+        tracker.start(.n7)
+
+        let ae = tracker.sessions[0]
+        let n7 = tracker.sessions[1]
+        let finAE = try XCTUnwrap(ae.end)
+        XCTAssertGreaterThanOrEqual(n7.start, finAE, "N7 ne commence pas avant la fin d'AE")
+        XCTAssertGreaterThanOrEqual(n7.lastSeen, n7.start)
+    }
 }

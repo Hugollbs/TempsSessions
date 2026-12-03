@@ -40,7 +40,10 @@ public final class SessionTracker {
         }
         let instant = now()
         let closed = closeCurrent(at: instant)
-        let session = Session(category: category, start: instant)
+        // Si l'horloge a reculé, la nouvelle session commence au plus tôt à la fin de la dernière :
+        // deux sessions ne se chevauchent jamais (sinon le temps serait compté deux fois).
+        let latestEnd = sessions.compactMap(\.end).max() ?? instant
+        let session = Session(category: category, start: max(instant, latestEnd))
         sessions.append(session)
         persist()
         return .started(session, previous: closed)
@@ -56,16 +59,18 @@ public final class SessionTracker {
     /// À appeler régulièrement : mémorise que l'app est vivante pendant la session en cours.
     public func heartbeat() {
         guard let index = sessions.lastIndex(where: { $0.isRunning }) else { return }
-        sessions[index].lastSeen = max(sessions[index].start, now())
+        // `max` avec l'ancienne valeur : si l'horloge recule, le temps déjà vécu n'est pas effacé.
+        sessions[index].lastSeen = max(sessions[index].lastSeen, now())
         persist()
     }
 
     // MARK: - Privé
 
-    /// Ferme la session ouverte. La fin n'est jamais avant le début, même si l'horloge recule.
+    /// Ferme la session ouverte. La fin n'est jamais avant le dernier signe de vie (lui-même jamais
+    /// avant le début), même si l'horloge recule.
     private func closeCurrent(at instant: Date) -> Session? {
         guard let index = sessions.lastIndex(where: { $0.isRunning }) else { return nil }
-        let end = max(instant, sessions[index].start)
+        let end = max(instant, sessions[index].lastSeen, sessions[index].start)
         sessions[index].end = end
         sessions[index].lastSeen = end
         return sessions[index]

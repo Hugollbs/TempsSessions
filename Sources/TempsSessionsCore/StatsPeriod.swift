@@ -87,13 +87,30 @@ public struct StatsPeriod: Equatable {
             earlier.offset -= 1 // volontairement sans le plafond de `shifted`
             previous = earlier.interval(now: now, calendar: calendar, firstSession: firstSession)
         } else {
-            previous = DateInterval(start: current.start.addingTimeInterval(-current.duration), end: current.start)
+            // Fenêtres en jours entiers : on recule du même NOMBRE DE JOURS, pas de secondes,
+            // sinon un jour de 23 h ou 25 h décale la période précédente d'une heure.
+            let days = calendar.dateComponents([.day], from: current.start, to: current.end).day ?? 0
+            let start = calendar.date(byAdding: .day, value: -days, to: current.start)
+                ?? current.start.addingTimeInterval(-current.duration)
+            previous = DateInterval(start: start, end: current.start)
         }
 
         guard current.contains(now) else { return previous }
-        let elapsed = now.timeIntervalSince(current.start)
-        let end = min(previous.end, previous.start.addingTimeInterval(elapsed))
+        let end = min(previous.end, sameClockTime(as: now, since: current.start, from: previous.start, calendar: calendar))
         return DateInterval(start: previous.start, end: max(previous.start, end))
+    }
+
+    /// « Lundi 10 h » → « dimanche 10 h » : on reporte le nombre de JOURS écoulés, puis l'heure d'horloge.
+    /// (`date(byAdding: .hour)` ajouterait des heures réelles et donnerait 11 h un jour de 23 h.)
+    private func sameClockTime(as now: Date, since currentStart: Date, from previousStart: Date, calendar: Calendar) -> Date {
+        let fallback = previousStart.addingTimeInterval(now.timeIntervalSince(currentStart))
+        let days = calendar.dateComponents([.day], from: currentStart, to: now).day ?? 0
+        let clock = calendar.dateComponents([.hour, .minute, .second], from: now)
+        guard let day = calendar.date(byAdding: .day, value: days, to: previousStart),
+              let hour = clock.hour, let minute = clock.minute, let second = clock.second,
+              let result = calendar.date(bySettingHour: hour, minute: minute, second: second, of: day)
+        else { return fallback }
+        return result
     }
 
     /// Titre court : « Aujourd'hui », « Semaine dernière », « Décembre 2026 »…
