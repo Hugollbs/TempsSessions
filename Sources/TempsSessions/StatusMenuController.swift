@@ -36,6 +36,8 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         super.init()
 
         let menu = NSMenu()
+        // Sinon AppKit active tout item qui a une action et ignore `isEnabled` (« Arrêter » sans session).
+        menu.autoenablesItems = false
         menu.delegate = self
         statusItem.menu = menu
         statusItem.button?.imagePosition = .imageLeading
