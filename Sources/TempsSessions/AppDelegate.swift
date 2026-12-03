@@ -119,7 +119,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func didChange(_ change: TrackerChange) {
         debugLog("changement : \(change)")
-        widget.show(.make(for: change, now: Date()))
+        widget.show(.make(for: change, now: Date(), runningElapsed: tracker.currentElapsed()))
         statusMenu?.refresh()
         statsWindow?.refresh()
     }

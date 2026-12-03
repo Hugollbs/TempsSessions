@@ -56,7 +56,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         guard let button = statusItem.button else { return }
         if let session = tracker.current {
             button.image = Self.dot(color: NSColor(hex: session.category.colorHex), size: 9)
-            let elapsed = DurationFormat.short(session.duration(at: Date()))
+            let elapsed = DurationFormat.short(tracker.currentElapsed() ?? 0)
             button.title = " \(session.category.displayName) · \(elapsed)"
         } else {
             button.image = Self.ring()
@@ -71,7 +71,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         let now = Date()
 
         if let session = tracker.current {
-            menu.addItem(disabled("\(session.category.displayName) · \(DurationFormat.short(session.duration(at: now)))"))
+            menu.addItem(disabled("\(session.category.displayName) · \(DurationFormat.short(tracker.currentElapsed() ?? 0))"))
         } else {
             menu.addItem(disabled("Aucune session en cours"))
         }

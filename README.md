@@ -56,6 +56,9 @@ Les heures affichées sont dans le fuseau de ton Mac.
 - `⌃⌥` est aussi le modificateur de VoiceOver : les raccourcis peuvent entrer en conflit s'il est actif.
 - Un changement d'utilisateur rapide (sans verrouiller l'écran) ne ferme pas la session.
 - Les dates sont enregistrées à la seconde près.
+- Les durées sont mesurées avec l'horloge interne du Mac (qui ignore les changements d'heure) : régler
+  l'heure à la main pendant une session ne fausse pas sa durée. Si l'heure recule, la session suivante
+  peut chevaucher la précédente, au plus de la durée du recul.
 - Le fichier JSON est réécrit en entier à chaque changement et chaque minute : sans souci pour des
   mois d'usage, mais il grossit sans limite.
 
