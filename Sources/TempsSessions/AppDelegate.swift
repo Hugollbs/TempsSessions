@@ -57,6 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func setUpTracker(dataFolder: URL) -> Bool {
         let storage = JSONFileStorage(directory: dataFolder)
+        backUpBeforeFirstUse(of: storage)
         do {
             tracker = try SessionTracker(storage: storage, onSaveError: { [weak self] error in
                 self?.noteSaveError(error)
@@ -71,6 +72,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                       message: "Il a été conservé ici, sans être effacé :\n\(backup.path)\n\nL'app repart avec un historique vide.")
         }
         return true
+    }
+
+    /// Au premier lancement d'une nouvelle version, garde une copie de l'historique tel qu'il était.
+    /// Sans bundle (`swift run`), la version vaut « dev ».
+    private func backUpBeforeFirstUse(of storage: JSONFileStorage) {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
+        do {
+            if let copy = try storage.backupIfNeeded(version: version) {
+                debugLog("copie de sécurité créée : \(copy.path)")
+            }
+        } catch {
+            // Ne bloque pas le lancement, mais l'utilisateur doit le savoir : l'avertissement est dans le menu.
+            lastSaveError = "copie de sécurité impossible (\(error.localizedDescription))"
+            reportError("copie de sécurité impossible : \(error)")
+        }
     }
 
     private func makeBindings() -> [HotkeyManager.Binding] {
