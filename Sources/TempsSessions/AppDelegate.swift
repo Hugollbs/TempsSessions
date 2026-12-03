@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let hotkeys = HotkeyManager()
     private let widget = WidgetController()
     private var statusMenu: StatusMenuController?
+    private var statsWindow: StatsWindowController?
     private var heartbeatTimer: Timer?
     private var absenceObservers: [NSObjectProtocol] = []
     /// Tenu pendant toute la vie de l'app : empêche une seconde instance d'écraser les données.
@@ -37,7 +38,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             tracker: tracker, dataFolder: dataFolder,
             warnings: { [weak self] in self?.currentWarnings() ?? [] },
             onStart: { [weak self] category in self?.start(category) },
-            onStop: { [weak self] in self?.stop() })
+            onStop: { [weak self] in self?.stop() },
+            onShowStats: { [weak self] in self?.statsWindow?.show() })
+        statsWindow = StatsWindowController(sessionsProvider: { [weak self] in self?.tracker.sessions ?? [] })
         observeAbsence()
         let timer = Timer(timeInterval: heartbeatInterval, repeats: true) { [weak self] _ in
             // Le minuteur est planifié sur la boucle principale : on est bien sur le thread principal.
@@ -111,6 +114,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         debugLog("changement : \(change)")
         widget.show(.make(for: change, now: Date()))
         statusMenu?.refresh()
+        statsWindow?.refresh()
     }
 
     // MARK: - Absence : veille, écran éteint, verrouillage
@@ -139,6 +143,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if case .stopped = change {
             debugLog("session fermée (absence : \(reason))")
             statusMenu?.refresh()
+            statsWindow?.refresh()
         }
     }
 

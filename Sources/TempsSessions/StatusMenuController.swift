@@ -18,13 +18,16 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
     private let warnings: () -> [String]
     private let onStart: (SessionCategory) -> Void
     private let onStop: () -> Void
+    private let onShowStats: () -> Void
     private var refreshTimer: Timer?
 
     /// Le libellé de la barre (durée en minutes) n'a pas besoin d'être plus fréquent.
     private let refreshInterval: TimeInterval = 15
 
     init(tracker: SessionTracker, dataFolder: URL, warnings: @escaping () -> [String],
-         onStart: @escaping (SessionCategory) -> Void, onStop: @escaping () -> Void) {
+         onStart: @escaping (SessionCategory) -> Void, onStop: @escaping () -> Void,
+         onShowStats: @escaping () -> Void) {
+        self.onShowStats = onShowStats
         self.tracker = tracker
         self.dataFolder = dataFolder
         self.warnings = warnings
@@ -97,6 +100,10 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         for warning in warnings() {
             menu.addItem(disabled("⚠︎ \(warning)"))
         }
+        let stats = NSMenuItem(title: "Statistiques…", action: #selector(showStats), keyEquivalent: "")
+        stats.target = self
+        stats.image = NSImage(systemSymbolName: "chart.bar.xaxis", accessibilityDescription: nil)
+        menu.addItem(stats)
         let folder = NSMenuItem(title: "Ouvrir le dossier des données", action: #selector(openDataFolder), keyEquivalent: "")
         folder.target = self
         menu.addItem(folder)
@@ -127,6 +134,8 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
     }
 
     @objc private func stopFromMenu() { onStop() }
+
+    @objc private func showStats() { onShowStats() }
 
     @objc private func openDataFolder() {
         try? FileManager.default.createDirectory(at: dataFolder, withIntermediateDirectories: true)
