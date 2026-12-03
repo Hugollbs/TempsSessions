@@ -20,7 +20,6 @@ Tous les raccourcis sont globaux : ils marchent quelle que soit l'app au premier
 | `⌃⌥E` | Échecs |
 | `⌃⌥N` | N7 |
 | `⌃⌥A` | AE |
-| `⌃⌥Z` | Club Zik |
 | `⌃⌥S` | Arrêter la session en cours |
 
 Les lettres suivent **la disposition de ton clavier** (AZERTY, QWERTY…), y compris si tu en changes.

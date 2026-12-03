@@ -108,7 +108,7 @@ final class JSONFileStorageTests: XCTestCase {
 
         let sessions = try storage.load()
         XCTAssertNil(storage.recoveredBackupURL, "le fichier ne doit pas être jugé illisible")
-        XCTAssertEqual(sessions.map(\.category), [.echecs, .clubZik])
+        XCTAssertEqual(sessions.map(\.category), [.echecs, .ae], "« clubZik » est lue comme AE")
         XCTAssertFalse(sessions[0].isRunning)
         XCTAssertTrue(sessions[1].isRunning, "une session sans « end » est une session en cours")
         XCTAssertEqual(sessions[0].id.uuidString, "3D05BD65-BD37-4BE8-B26A-C49BFBAA37BD")
@@ -117,5 +117,34 @@ final class JSONFileStorageTests: XCTestCase {
     func testVariableDEnvironnementChangeLeDossier() {
         let url = JSONFileStorage.defaultDirectory(environment: ["TEMPS_DATA_DIR": "/tmp/essai"])
         XCTAssertEqual(url.path, "/tmp/essai")
+    }
+
+    func testLesSessionsClubZikDeviennentAEEtLeFichierEstReecrit() throws {
+        let storage = JSONFileStorage(directory: directory)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Data(fichierDeLaVersion1_0_0.utf8).write(to: storage.fileURL)
+
+        _ = try storage.load()
+        XCTAssertEqual(storage.migratedSessionCount, 1)
+
+        let rewritten = try String(contentsOf: storage.fileURL, encoding: .utf8)
+        XCTAssertFalse(rewritten.contains("clubZik"), "le fichier ne contient plus l'ancienne catégorie")
+        XCTAssertTrue(rewritten.contains("F8E6C4E5-4025-4961-BFAA-0235B43AA6D0"), "la session est conservée")
+
+        // Un second chargement ne migre plus rien et rend les mêmes données.
+        let again = try storage.load()
+        XCTAssertEqual(storage.migratedSessionCount, 0)
+        XCTAssertEqual(again.map(\.category), [.echecs, .ae])
+        XCTAssertEqual(again[1].start, ISO8601DateFormatter().date(from: "2026-12-02T23:00:00Z"))
+    }
+
+    func testUneCategoryVraimentInconnueResteIllisibleEtEstMiseDeCote() throws {
+        let storage = JSONFileStorage(directory: directory)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let inconnue = fichierDeLaVersion1_0_0.replacingOccurrences(of: "clubZik", with: "peinture")
+        try Data(inconnue.utf8).write(to: storage.fileURL)
+
+        XCTAssertTrue(try storage.load().isEmpty)
+        XCTAssertNotNil(storage.recoveredBackupURL, "jamais écrasé : mis de côté")
     }
 }

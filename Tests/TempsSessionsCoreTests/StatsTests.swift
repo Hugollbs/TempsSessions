@@ -26,10 +26,10 @@ final class StatsTests: XCTestCase {
 
     func testSessionAChevalSurMinuitEstCoupee() {
         let day = DateInterval(start: date("2026-12-02T00:00:00Z"), end: date("2026-12-03T00:00:00Z"))
-        let sessions = [Session(category: .clubZik, start: date("2026-12-01T23:30:00Z"),
+        let sessions = [Session(category: .ae, start: date("2026-12-01T23:30:00Z"),
                                 end: date("2026-12-02T00:20:00Z"))]
         let totals = Stats.totals(of: sessions, in: day, now: date("2026-12-02T12:00:00Z"))
-        XCTAssertEqual(totals[.clubZik], 20 * 60, "seules les 20 min d'après minuit comptent")
+        XCTAssertEqual(totals[.ae], 20 * 60, "seules les 20 min d'après minuit comptent")
     }
 
     func testSessionEnCoursCompteJusquAMaintenant() {

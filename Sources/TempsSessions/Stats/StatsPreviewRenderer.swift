@@ -43,7 +43,7 @@ enum SampleData {
             }
             if chance(0.5) { slots.append((.echecs, 12.5, 20...40)) }
             if chance(0.7) { slots.append((.echecs, 21, 20...60)) }
-            if isTuesdayOrThursday, chance(0.8) { slots.append((.clubZik, 18, 60...120)) }
+            if isTuesdayOrThursday, chance(0.8) { slots.append((.ae, 18, 60...120)) }
 
             for slot in slots {
                 let jitter = Double(minutes(-20...20)) / 60
