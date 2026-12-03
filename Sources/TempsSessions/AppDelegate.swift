@@ -19,7 +19,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let dataFolder = JSONFileStorage.defaultDirectory()
-        instanceLock = InstanceLock(directory: dataFolder)
+        do {
+            instanceLock = try InstanceLock.acquire(directory: dataFolder)
+        } catch {
+            showAlert(title: "Impossible d'utiliser le dossier des données",
+                      message: "\(error.localizedDescription)\n\nDossier : \(dataFolder.path)")
+            NSApp.terminate(nil)
+            return
+        }
         guard instanceLock != nil else {
             showAlert(title: "Temps Sessions est déjà lancée",
                       message: "Une autre instance utilise ce dossier de données :\n\(dataFolder.path)\n\nCette copie se ferme pour ne pas écraser l'historique.")

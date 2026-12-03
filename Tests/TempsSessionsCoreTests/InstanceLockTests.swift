@@ -14,26 +14,34 @@ final class InstanceLockTests: XCTestCase {
         try? FileManager.default.removeItem(at: directory)
     }
 
-    func testUneSecondeInstanceSurLeMemeDossierEstRefusee() {
-        let first = InstanceLock(directory: directory)
+    func testUneSecondeInstanceSurLeMemeDossierEstRefusee() throws {
+        let first = try InstanceLock.acquire(directory: directory)
         XCTAssertNotNil(first)
-        XCTAssertNil(InstanceLock(directory: directory))
+        XCTAssertNil(try InstanceLock.acquire(directory: directory))
         withExtendedLifetime(first) {}
     }
 
-    func testLeVerrouEstLibereQuandLaPremiereInstanceDisparait() {
-        var first: InstanceLock? = InstanceLock(directory: directory)
+    func testLeVerrouEstLibereQuandLaPremiereInstanceDisparait() throws {
+        var first: InstanceLock? = try InstanceLock.acquire(directory: directory)
         XCTAssertNotNil(first)
         first = nil
-        XCTAssertNotNil(InstanceLock(directory: directory))
+        XCTAssertNotNil(try InstanceLock.acquire(directory: directory))
     }
 
-    func testDeuxDossiersDifferentsNeSeBloquentPas() {
+    func testDeuxDossiersDifferentsNeSeBloquentPas() throws {
         let other = directory.appendingPathComponent("autre")
-        let first = InstanceLock(directory: directory)
-        let second = InstanceLock(directory: other)
+        let first = try InstanceLock.acquire(directory: directory)
+        let second = try InstanceLock.acquire(directory: other)
         XCTAssertNotNil(first)
         XCTAssertNotNil(second)
         withExtendedLifetime((first, second)) {}
+    }
+
+    /// Avant la 1.1.2, toute erreur affichait « déjà lancée » : le message était faux.
+    func testUnDossierImpossibleACreerEstUneErreurPasUneAutreInstance() throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let unFichier = directory.appendingPathComponent("fichier")
+        try Data().write(to: unFichier)
+        XCTAssertThrowsError(try InstanceLock.acquire(directory: unFichier.appendingPathComponent("donnees")))
     }
 }

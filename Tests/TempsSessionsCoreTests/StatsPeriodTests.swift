@@ -67,9 +67,10 @@ final class StatsPeriodTests: XCTestCase {
     }
 
     func testLaNavigationNeConcernePasLesAutresPeriodes() {
-        // Une seule instance : deux `StatsPeriod()` n'ont pas la même date par défaut.
-        let last7 = StatsPeriod(kind: .last7)
-        XCTAssertEqual(last7.shifted(by: -1), last7)
+        // Une seule valeur comparée à elle-même : deux `StatsPeriod()` créées à quelques
+        // microsecondes d'écart n'ont pas les mêmes dates par défaut (test instable avant la 1.1.2).
+        let period = StatsPeriod(kind: .last7)
+        XCTAssertEqual(period.shifted(by: -1), period)
         XCTAssertEqual(StatsPeriod(kind: .all).shifted(by: -1).offset, 0)
     }
 
@@ -110,5 +111,37 @@ final class StatsPeriodTests: XCTestCase {
         func text(_ period: StatsPeriod) -> String { period.rangeText(now: now, calendar: calendar) }
         XCTAssertEqual(text(StatsPeriod(kind: .day)), "2 décembre 2026")
         XCTAssertEqual(text(StatsPeriod(kind: .week)), "30 nov. – 6 déc. 2026")
+    }
+
+    // MARK: - Changements d'heure (Europe/Paris) — décalage d'1 h trouvé en 1.1.1
+
+    private var paris: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Paris")!
+        calendar.firstWeekday = 2
+        return calendar
+    }
+
+    func testJourDApresLePassageALHeureDEteCompareALaMemeHeureDHorloge() throws {
+        // Lundi 30 mars 2026, 10 h à Paris (CEST, UTC+2). Dimanche 29 mars n'a duré que 23 h.
+        let now = date("2026-03-30T08:00:00Z")
+        let comparison = try XCTUnwrap(StatsPeriod(kind: .day).comparisonInterval(now: now, calendar: paris))
+        XCTAssertEqual(comparison.start, date("2026-03-28T23:00:00Z"), "dimanche 0 h (CET)")
+        XCTAssertEqual(comparison.end, date("2026-03-29T08:00:00Z"), "dimanche 10 h (CEST), pas 11 h")
+    }
+
+    func testJourDApresLePassageALHeureDHiverCompareALaMemeHeureDHorloge() throws {
+        // Lundi 26 octobre 2026, 10 h à Paris (CET, UTC+1). Dimanche 25 octobre a duré 25 h.
+        let now = date("2026-10-26T09:00:00Z")
+        let comparison = try XCTUnwrap(StatsPeriod(kind: .day).comparisonInterval(now: now, calendar: paris))
+        XCTAssertEqual(comparison.end, date("2026-10-25T09:00:00Z"), "dimanche 10 h (CET), pas 9 h")
+    }
+
+    func testSeptJoursAChevalSurLePassageALHeureDEte() throws {
+        // Mardi 31 mars, 10 h CEST. Fenêtre en cours : 25 mars 0 h → 1er avril 0 h.
+        let now = date("2026-03-31T08:00:00Z")
+        let comparison = try XCTUnwrap(StatsPeriod(kind: .last7).comparisonInterval(now: now, calendar: paris))
+        XCTAssertEqual(comparison.start, date("2026-03-17T23:00:00Z"), "18 mars 0 h (CET), à minuit pile")
+        XCTAssertEqual(comparison.end, date("2026-03-24T09:00:00Z"), "24 mars 10 h (CET)")
     }
 }

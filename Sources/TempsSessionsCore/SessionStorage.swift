@@ -11,7 +11,7 @@ public final class JSONFileStorage: SessionStorage {
     public let fileURL: URL
     /// Renseigné si un fichier illisible a été mis de côté au dernier `load()`.
     public private(set) var recoveredBackupURL: URL?
-    /// Nombre de sessions d'une ancienne catégorie converties au dernier `load()` (0 la plupart du temps).
+    /// Nombre de sessions d'une ancienne catégorie converties (et réécrites) au dernier `load()`.
     public private(set) var migratedSessionCount = 0
 
     public init(directory: URL) {
@@ -32,23 +32,45 @@ public final class JSONFileStorage: SessionStorage {
         migratedSessionCount = 0
         guard FileManager.default.fileExists(atPath: fileURL.path) else { return [] }
         let data = try Data(contentsOf: fileURL)
+
+        // Seul l'échec du DÉCODAGE veut dire « fichier corrompu ». Toute autre erreur (disque plein,
+        // droits…) doit remonter telle quelle : sinon un fichier sain serait mis de côté.
+        let sessions: [Session]
         do {
-            let sessions = try Self.makeDecoder().decode([Session].self, from: data)
-            migratedSessionCount = Self.countLegacyCategories(in: data)
-            if migratedSessionCount > 0 {
-                // Le fichier est réécrit avec les nouvelles catégories. L'original reste dans
-                // `sauvegardes/` (copie faite au lancement, avant ce chargement).
-                try save(sessions)
-            }
-            return sessions
+            sessions = try Self.makeDecoder().decode([Session].self, from: data)
         } catch {
             // Fichier corrompu : on ne l'écrase jamais, on le garde à côté et on repart de zéro.
-            let stamp = Int(Date().timeIntervalSince1970)
-            let backup = fileURL.deletingLastPathComponent().appendingPathComponent("sessions.illisible-\(stamp).json")
+            let backup = fileURL.deletingLastPathComponent()
+                .appendingPathComponent("sessions.illisible-\(Self.uniqueStamp()).json")
             try FileManager.default.moveItem(at: fileURL, to: backup)
             recoveredBackupURL = backup
             return []
         }
+
+        let legacyCount = Self.countLegacyCategories(in: data)
+        if legacyCount > 0 {
+            try migrate(sessions, original: data)
+            migratedSessionCount = legacyCount
+        }
+        return sessions
+    }
+
+    /// Réécrit le fichier avec les nouvelles catégories, après avoir gardé SA PROPRE copie de l'original
+    /// (la copie de version peut dater d'avant l'ancienne catégorie). Sans copie, rien n'est réécrit.
+    private func migrate(_ sessions: [Session], original: Data) throws {
+        let folder = fileURL.deletingLastPathComponent().appendingPathComponent("sauvegardes", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let copy = folder.appendingPathComponent("sessions-avant-migration-\(Self.uniqueStamp()).json")
+        // `.withoutOverwriting` : une copie existante n'est jamais remplacée. Pas besoin de `.atomic` :
+        // c'est un nouveau fichier, et l'original n'est réécrit qu'une fois la copie terminée.
+        try original.write(to: copy, options: .withoutOverwriting)
+        try save(sessions)
+    }
+
+    /// Horodatage lisible + suffixe aléatoire : deux fichiers créés dans la même seconde ne se gênent pas.
+    private static func uniqueStamp() -> String {
+        let seconds = Int(Date().timeIntervalSince1970)
+        return "\(seconds)-\(UUID().uuidString.prefix(8))"
     }
 
     /// Compte les sessions écrites avec une catégorie qui n'existe plus.

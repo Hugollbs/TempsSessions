@@ -147,4 +147,71 @@ final class JSONFileStorageTests: XCTestCase {
         XCTAssertTrue(try storage.load().isEmpty)
         XCTAssertNotNil(storage.recoveredBackupURL, "jamais écrasé : mis de côté")
     }
+
+    // MARK: - Après la vérification en profondeur (v1.1.2)
+
+    private func fichiers(dans dossier: URL) -> [String] {
+        (try? FileManager.default.contentsOfDirectory(atPath: dossier.path)) ?? []
+    }
+
+    /// Bug trouvé en 1.1.1 : une écriture ratée pendant la migration faisait passer
+    /// un fichier sain pour « illisible » et le mettait de côté (historique vide au lancement).
+    func testUnEchecDEcriturePendantLaMigrationNeMetJamaisLeFichierDeCote() throws {
+        let storage = JSONFileStorage(directory: directory)
+        let sauvegardes = directory.appendingPathComponent("sauvegardes")
+        try FileManager.default.createDirectory(at: sauvegardes, withIntermediateDirectories: true)
+        try Data(fichierDeLaVersion1_0_0.utf8).write(to: storage.fileURL)
+        // Dossier en lecture seule : l'écriture atomique (fichier temporaire + renommage) échoue,
+        // la copie dans `sauvegardes/` (dossier encore modifiable) réussit.
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: directory.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: directory.path) }
+
+        XCTAssertThrowsError(try storage.load(), "l'erreur doit remonter, pas être prise pour une corruption")
+        XCTAssertNil(storage.recoveredBackupURL)
+        XCTAssertFalse(fichiers(dans: directory).contains { $0.hasPrefix("sessions.illisible") })
+        let surDisque = try String(contentsOf: storage.fileURL, encoding: .utf8)
+        XCTAssertTrue(surDisque.contains("clubZik"), "le fichier d'origine est intact")
+    }
+
+    /// Bug trouvé en 1.1.1 : si la copie de la version existait déjà, l'original était perdu.
+    func testLaMigrationGardeToujoursSaPropreCopieDeLOriginal() throws {
+        let storage = JSONFileStorage(directory: directory)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Data(fichierDeLaVersion1_0_0.utf8).write(to: storage.fileURL)
+        try storage.backupIfNeeded(version: "1.1.2")
+        // Simule une copie de version faite AVANT que le fichier ne contienne clubZik.
+        let copieDeVersion = directory.appendingPathComponent("sauvegardes/sessions-v1.1.2.json")
+        try Data("[]".utf8).write(to: copieDeVersion)
+
+        _ = try storage.load()
+
+        let sauvegardes = directory.appendingPathComponent("sauvegardes")
+        let copies = fichiers(dans: sauvegardes).filter { $0.hasPrefix("sessions-avant-migration-") }
+        XCTAssertEqual(copies.count, 1)
+        let nom = try XCTUnwrap(copies.first)
+        let copie = try String(contentsOf: sauvegardes.appendingPathComponent(nom), encoding: .utf8)
+        XCTAssertTrue(copie.contains("clubZik"), "la copie dédiée garde l'original")
+    }
+
+    func testLaCopieAvantMigrationImpossibleEmpecheToutChangement() throws {
+        let storage = JSONFileStorage(directory: directory)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Data(fichierDeLaVersion1_0_0.utf8).write(to: storage.fileURL)
+        // Un fichier à la place du dossier `sauvegardes` : la copie ne peut pas se faire.
+        try Data().write(to: directory.appendingPathComponent("sauvegardes"))
+
+        XCTAssertThrowsError(try storage.load())
+        let surDisque = try String(contentsOf: storage.fileURL, encoding: .utf8)
+        XCTAssertTrue(surDisque.contains("clubZik"), "rien n'est réécrit sans copie de l'original")
+    }
+
+    func testDeuxFichiersIllisiblesDansLaMemeSecondeSontTousLesDeuxGardes() throws {
+        let storage = JSONFileStorage(directory: directory)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Data("pas du json".utf8).write(to: storage.fileURL)
+        XCTAssertTrue(try storage.load().isEmpty)
+        try Data("toujours pas".utf8).write(to: storage.fileURL)
+        XCTAssertTrue(try storage.load().isEmpty, "le second ne doit pas faire échouer le lancement")
+        XCTAssertEqual(fichiers(dans: directory).filter { $0.hasPrefix("sessions.illisible") }.count, 2)
+    }
 }
