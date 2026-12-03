@@ -11,9 +11,13 @@ final class MemoryStorage: SessionStorage {
 }
 
 /// Horloge que le test fait avancer à la main.
+/// `advance` : le temps passe vraiment (heure murale ET horloge monotone).
+/// `jump` : seule l'heure du Mac change (réglage manuel, correction réseau), le temps ne passe pas.
 final class FakeClock {
     var date = Date(timeIntervalSince1970: 1_000_000)
-    func advance(_ seconds: TimeInterval) { date = date.addingTimeInterval(seconds) }
+    var uptime: TimeInterval = 500
+    func advance(_ seconds: TimeInterval) { date = date.addingTimeInterval(seconds); uptime += seconds }
+    func jump(_ seconds: TimeInterval) { date = date.addingTimeInterval(seconds) }
 }
 
 final class SessionTrackerTests: XCTestCase {
@@ -24,7 +28,8 @@ final class SessionTrackerTests: XCTestCase {
     override func setUpWithError() throws {
         clock = FakeClock()
         storage = MemoryStorage()
-        tracker = try SessionTracker(storage: storage, now: { [clock] in clock!.date })
+        tracker = try SessionTracker(storage: storage, now: { [clock] in clock!.date },
+                                     uptime: { [clock] in clock!.uptime })
     }
 
     func testDemarrerOuvreUneSession() {
@@ -143,31 +148,48 @@ final class SessionTrackerTests: XCTestCase {
         XCTAssertEqual(tracker.current?.lastSeen, clock.date)
     }
 
-    // MARK: - Horloge qui recule (réglage manuel, correction réseau) — bug trouvé en 1.1.1
+    // MARK: - Horloge qui saute (réglage manuel, correction réseau)
+    // 1.1.1 : un recul effaçait le temps vécu. 1.1.2 (1re correction) : une avance devenait permanente.
+    // La durée vient maintenant de l'horloge monotone, que les changements d'heure ne touchent pas.
 
-    func testUneHorlogeQuiReculeNeFaitPasPerdreLeTempsDejaVecu() {
+    func testUnReculDHorlogeNeFaitPasPerdreLeTempsVecu() {
         tracker.start(.ae)
         clock.advance(600)
         tracker.heartbeat()
-        clock.advance(-3_600) // l'heure du Mac recule d'une heure
+        clock.jump(-3_600)
         tracker.heartbeat()
-        let change = tracker.stop()
-
-        guard case let .stopped(session) = change else { return XCTFail("attendu .stopped") }
-        XCTAssertEqual(session.end?.timeIntervalSince(session.start), 600, "les 10 min déjà vécues sont gardées")
+        guard case let .stopped(session) = tracker.stop() else { return XCTFail("attendu .stopped") }
+        XCTAssertEqual(session.end?.timeIntervalSince(session.start), 600)
     }
 
-    func testUneHorlogeQuiReculeNeCreePasDeChevauchement() throws {
+    func testUneAvanceDHorlogeCorrigeeNeGonflePasLaSession() {
+        // Scénario du relecteur : l'heure saute d'un an en avant puis est corrigée.
         tracker.start(.ae)
-        clock.advance(600)
+        clock.advance(300)
+        clock.jump(365 * 86_400)
         tracker.heartbeat()
-        clock.advance(-3_600)
-        tracker.start(.n7)
+        clock.jump(-365 * 86_400)
+        clock.advance(300)
+        guard case let .stopped(session) = tracker.stop() else { return XCTFail("attendu .stopped") }
+        XCTAssertEqual(session.end?.timeIntervalSince(session.start), 600, "10 min, pas un an")
+    }
 
-        let ae = tracker.sessions[0]
-        let n7 = tracker.sessions[1]
-        let finAE = try XCTUnwrap(ae.end)
-        XCTAssertGreaterThanOrEqual(n7.start, finAE, "N7 ne commence pas avant la fin d'AE")
-        XCTAssertGreaterThanOrEqual(n7.lastSeen, n7.start)
+    func testApresUneAvanceCorrigeeLesSessionsSuivantesCommencentMaintenant() {
+        tracker.start(.ae)
+        clock.jump(365 * 86_400)
+        tracker.heartbeat()
+        clock.jump(-365 * 86_400)
+        tracker.start(.n7)
+        XCTAssertEqual(tracker.current?.start, clock.date, "la mesure ne reste pas bloquée dans le futur")
+    }
+
+    func testLeSigneDeVieSuitLeTempsReellementEcoule() {
+        tracker.start(.ae)
+        clock.advance(120)
+        clock.jump(7_200)
+        tracker.heartbeat()
+        let session = tracker.current!
+        XCTAssertEqual(session.lastSeen.timeIntervalSince(session.start), 120,
+                       "réparation après plantage : on ne compte que le temps vraiment vécu")
     }
 }

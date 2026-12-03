@@ -1,5 +1,27 @@
 import SwiftUI
 
+/// Le halo qui respire autour de la pastille.
+/// Vue à part, avec SON état : à chaque réapparition (après un « Arrêté »), SwiftUI en crée une neuve
+/// avec `pulse = false`, et l'animation repart. Un état partagé par toute la capsule restait à `true`
+/// et figeait le halo (bug de la 1.1.1).
+private struct PulsingHalo: View {
+    let tint: Color
+    let pulses: Bool
+    @State private var pulse = false
+
+    var body: some View {
+        Circle()
+            .fill(tint.opacity(0.45))
+            .frame(width: 22, height: 22)
+            .scaleEffect(pulse ? 1.35 : 0.7)
+            .opacity(pulse ? 0 : 0.9)
+            .onAppear {
+                guard pulses else { return }
+                withAnimation(.easeOut(duration: 1.4).repeatForever(autoreverses: false)) { pulse = true }
+            }
+    }
+}
+
 /// La capsule elle-même, sans fenêtre ni animation d'entrée : on peut la rendre en image.
 /// Style : capsule noire façon Dynamic Island, texte blanc, une seule couleur d'accent.
 struct WidgetCapsule: View {
@@ -7,8 +29,6 @@ struct WidgetCapsule: View {
     /// 1 = barre pleine, 0 = vide (temps d'affichage restant).
     let progress: Double
     let pulses: Bool
-
-    @State private var pulse = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -51,19 +71,7 @@ struct WidgetCapsule: View {
     private var indicator: some View {
         ZStack {
             if content.isActive {
-                Circle()
-                    .fill(content.tint.opacity(0.45))
-                    .frame(width: 22, height: 22)
-                    .scaleEffect(pulse ? 1.35 : 0.7)
-                    .opacity(pulse ? 0 : 0.9)
-                    // Sur le halo lui-même : la vue du widget est créée une seule fois, donc un
-                    // `onAppear` plus haut ne se déclenchait qu'au tout premier affichage et le halo
-                    // restait figé après un « Arrêté ». Ici, il repart à chaque réapparition.
-                    .onAppear {
-                        guard pulses else { return }
-                        withAnimation(.easeOut(duration: 1.4).repeatForever(autoreverses: false)) { pulse = true }
-                    }
-                    .onDisappear { pulse = false }
+                PulsingHalo(tint: content.tint, pulses: pulses)
                 Circle()
                     .fill(content.tint)
                     .frame(width: 10, height: 10)

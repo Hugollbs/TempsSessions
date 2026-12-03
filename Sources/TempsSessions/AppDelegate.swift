@@ -73,7 +73,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.noteSaveError(error)
             })
         } catch {
-            showAlert(title: "Impossible de lire les données",
+            showAlert(title: "Impossible d'ouvrir les données",
                       message: "\(error.localizedDescription)\n\nDossier : \(dataFolder.path)")
             return false
         }
