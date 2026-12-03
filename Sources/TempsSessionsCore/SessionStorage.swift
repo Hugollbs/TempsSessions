@@ -49,6 +49,34 @@ public final class JSONFileStorage: SessionStorage {
         try data.write(to: fileURL, options: .atomic)
     }
 
+    /// Copie `sessions.json` dans `sauvegardes/sessions-v<version>.json`, une seule fois par version.
+    ///
+    /// À appeler au lancement, AVANT de charger les données : la première fois qu'une nouvelle
+    /// version de l'app tourne, elle garde l'historique tel que la version précédente l'a laissé.
+    /// Si un futur changement de format abîme le fichier, la copie permet de le retrouver.
+    /// Renvoie l'adresse de la copie créée, ou `nil` s'il n'y avait rien à copier ou si elle existait déjà.
+    @discardableResult
+    public func backupIfNeeded(version: String) throws -> URL? {
+        let fileManager = FileManager.default
+        guard fileManager.fileExists(atPath: fileURL.path) else { return nil }
+
+        let folder = fileURL.deletingLastPathComponent().appendingPathComponent("sauvegardes", isDirectory: true)
+        let destination = folder.appendingPathComponent("sessions-v\(Self.safeFileComponent(version)).json")
+        // Jamais d'écrasement : la première copie d'une version est la plus fidèle à l'état de départ.
+        guard !fileManager.fileExists(atPath: destination.path) else { return nil }
+
+        try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
+        try fileManager.copyItem(at: fileURL, to: destination)
+        return destination
+    }
+
+    /// Ne garde que des caractères sûrs : un numéro de version ne doit jamais pouvoir sortir du dossier (`../`).
+    private static func safeFileComponent(_ text: String) -> String {
+        let allowed = Set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-_")
+        let cleaned = String(text.map { allowed.contains($0) ? $0 : "_" })
+        return cleaned.isEmpty ? "inconnue" : cleaned
+    }
+
     private static func makeEncoder() -> JSONEncoder {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
