@@ -55,6 +55,12 @@ final class StatsViewModel: ObservableObject {
 
     // MARK: - Affichage
 
+    /// Dates permises en période personnalisée : de la première session à aujourd'hui
+    /// (une faute de frappe sur l'année donnait des milliers de barres vides).
+    var customDateRange: ClosedRange<Date> {
+        calendar.startOfDay(for: min(firstSession ?? now, now))...now
+    }
+
     var title: String { period.title(now: now, calendar: calendar, firstSession: firstSession) }
     var rangeText: String { period.rangeText(now: now, calendar: calendar, firstSession: firstSession) }
 

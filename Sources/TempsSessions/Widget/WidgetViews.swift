@@ -56,6 +56,14 @@ struct WidgetCapsule: View {
                     .frame(width: 22, height: 22)
                     .scaleEffect(pulse ? 1.35 : 0.7)
                     .opacity(pulse ? 0 : 0.9)
+                    // Sur le halo lui-même : la vue du widget est créée une seule fois, donc un
+                    // `onAppear` plus haut ne se déclenchait qu'au tout premier affichage et le halo
+                    // restait figé après un « Arrêté ». Ici, il repart à chaque réapparition.
+                    .onAppear {
+                        guard pulses else { return }
+                        withAnimation(.easeOut(duration: 1.4).repeatForever(autoreverses: false)) { pulse = true }
+                    }
+                    .onDisappear { pulse = false }
                 Circle()
                     .fill(content.tint)
                     .frame(width: 10, height: 10)
@@ -67,10 +75,6 @@ struct WidgetCapsule: View {
             }
         }
         .frame(width: 22, height: 22)
-        .onAppear {
-            guard pulses else { return }
-            withAnimation(.easeOut(duration: 1.4).repeatForever(autoreverses: false)) { pulse = true }
-        }
     }
 
     /// Fine ligne qui se vide pendant l'affichage : indique que le widget va disparaître.

@@ -31,14 +31,14 @@ struct EvolutionCard: View {
             ForEach(report.buckets) { bucket in
                 ForEach(SessionCategory.allCases) { category in
                     if let seconds = bucket.byCategory[category], seconds > 0 {
-                        BarMark(x: .value("Date", bucket.start, unit: unit),
+                        BarMark(x: .value("Date", bucket.start, unit: unit, calendar: calendar),
                                 y: .value("Heures", seconds / 3600))
                             .foregroundStyle(by: .value("Catégorie", category.displayName))
                     }
                 }
             }
             if let hovered {
-                RuleMark(x: .value("Date", hovered.start, unit: unit))
+                RuleMark(x: .value("Date", hovered.start, unit: unit, calendar: calendar))
                     .foregroundStyle(Color.primary.opacity(0.10))
             }
         }
@@ -57,7 +57,9 @@ struct EvolutionCard: View {
             }
         }
         .chartXAxis {
-            AxisMarks(values: .stride(by: unit, count: strideCount)) { _ in
+            // `calendar:` explicite partout : sinon Swift Charts prend le calendrier du Mac (dimanche en
+            // région US) et les barres « semaine » seraient décalées d'un jour par rapport au rapport.
+            AxisMarks(values: .stride(by: unit, count: strideCount, calendar: calendar)) { _ in
                 AxisValueLabel(format: xAxisFormat, centered: true)
             }
         }
@@ -85,18 +87,24 @@ struct EvolutionCard: View {
 
     // MARK: - Axes
 
+    /// Jusqu'à la fin de l'unité de la DERNIÈRE barre : une barre « mois » ou « semaine » est centrée sur
+    /// son unité entière ; couper l'axe au jour courant la rendait invisible ou tronquée.
     private var domain: ClosedRange<Date> {
         let start = report.buckets.first?.start ?? report.interval.start
-        return start...max(start, report.interval.end)
+        let lastUnitEnd = report.buckets.last.flatMap { calendar.dateInterval(of: unit, for: $0.start)?.end }
+        return start...max(start, report.interval.end, lastUnitEnd ?? start)
     }
 
     private var strideCount: Int {
         let count = report.buckets.count
+        let usual: Int
         switch report.bucketSize {
-        case .day: return count <= 7 ? 1 : (count <= 14 ? 2 : 5)
-        case .week: return count <= 14 ? 1 : 4
-        case .month: return count <= 12 ? 1 : 3
+        case .day: usual = count <= 7 ? 1 : (count <= 14 ? 2 : 5)
+        case .week: usual = count <= 14 ? 1 : 4
+        case .month: usual = count <= 12 ? 1 : 3
         }
+        // Au plus ~12 libellés, même sur une très longue période personnalisée.
+        return max(usual, (count + 11) / 12)
     }
 
     private var xAxisFormat: Date.FormatStyle {

@@ -90,12 +90,12 @@ struct StatsView: View {
                     Text("Du").foregroundStyle(.secondary)
                     DatePicker("Début", selection: Binding(get: { model.period.customStart },
                                                            set: { value in var p = model.period; p.customStart = value; model.period = p }),
-                               in: ...model.now, displayedComponents: .date)
+                               in: model.customDateRange, displayedComponents: .date)
                         .labelsHidden()
                     Text("au").foregroundStyle(.secondary)
                     DatePicker("Fin", selection: Binding(get: { model.period.customEnd },
                                                          set: { value in var p = model.period; p.customEnd = value; model.period = p }),
-                               in: ...model.now, displayedComponents: .date)
+                               in: model.customDateRange, displayedComponents: .date)
                         .labelsHidden()
                 }
                 .font(.system(size: 13))

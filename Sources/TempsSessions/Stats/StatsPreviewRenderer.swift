@@ -72,6 +72,9 @@ enum StatsPreviewRenderer {
             ("stats-30j-sombre", StatsPeriod(kind: .last30), sample, .dark),
             ("stats-semaine-sombre", StatsPeriod(kind: .week), sample, .dark),
             ("stats-vide-clair", StatsPeriod(kind: .day), [], .light),
+            // Plus de 200 jours : barres par mois, la dernière (mois en cours) doit être visible.
+            ("stats-tout-mois-clair", StatsPeriod(kind: .all),
+             SampleData.sessions(endingAt: now, calendar: calendar, days: 260), .light),
         ]
         for (name, period, sessions, scheme) in cases {
             let model = StatsViewModel(sessionsProvider: { sessions }, nowProvider: { now },
