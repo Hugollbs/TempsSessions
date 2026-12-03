@@ -58,7 +58,7 @@ final class SessionTrackerTests: XCTestCase {
     }
 
     func testArreterFermeSansRienOuvrir() {
-        tracker.start(.clubZik)
+        tracker.start(.ae)
         clock.advance(120)
         let change = tracker.stop()
 

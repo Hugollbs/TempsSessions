@@ -66,7 +66,7 @@ final class StatsReportTests: XCTestCase {
     // MARK: - Barres d'évolution
 
     func testSessionAChevalSurMinuitEstRepartieSurDeuxJours() {
-        let report = report([session(.clubZik, "2026-12-01T23:30:00Z", "2026-12-02T00:20:00Z")])
+        let report = report([session(.ae, "2026-12-01T23:30:00Z", "2026-12-02T00:20:00Z")])
         let tuesday = report.buckets.first { $0.start == date("2026-12-01T00:00:00Z") }
         let wednesday = report.buckets.first { $0.start == date("2026-12-02T00:00:00Z") }
         XCTAssertEqual(tuesday?.total, 1_800)

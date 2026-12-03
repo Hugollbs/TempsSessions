@@ -15,6 +15,6 @@ final class CategoryTests: XCTestCase {
 
     func testLesRawValuesSontStables() {
         // Ces valeurs sont dans le fichier de données : les changer casse l'historique.
-        XCTAssertEqual(SessionCategory.allCases.map(\.rawValue), ["divertissement", "echecs", "n7", "ae", "clubZik"])
+        XCTAssertEqual(SessionCategory.allCases.map(\.rawValue), ["divertissement", "echecs", "n7", "ae"])
     }
 }

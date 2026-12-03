@@ -7,9 +7,22 @@ public enum SessionCategory: String, CaseIterable, Codable, Identifiable {
     case echecs
     case n7
     case ae
-    case clubZik
 
     public var id: String { rawValue }
+
+    /// Anciennes valeurs encore présentes dans d'anciens fichiers, et la catégorie qui les remplace.
+    /// « Club Zik » a été fusionnée dans « AE » (v1.1.1).
+    public static let legacyAliases: [String: SessionCategory] = ["clubZik": .ae]
+
+    public init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        if let category = SessionCategory(rawValue: raw) ?? Self.legacyAliases[raw] {
+            self = category
+        } else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath,
+                                                    debugDescription: "Catégorie inconnue : \(raw)"))
+        }
+    }
 
     public var displayName: String {
         switch self {
@@ -17,7 +30,6 @@ public enum SessionCategory: String, CaseIterable, Codable, Identifiable {
         case .echecs: return "Échecs"
         case .n7: return "N7"
         case .ae: return "AE"
-        case .clubZik: return "Club Zik"
         }
     }
 
@@ -28,7 +40,6 @@ public enum SessionCategory: String, CaseIterable, Codable, Identifiable {
         case .echecs: return "E"
         case .n7: return "N"
         case .ae: return "A"
-        case .clubZik: return "Z"
         }
     }
 
@@ -39,7 +50,6 @@ public enum SessionCategory: String, CaseIterable, Codable, Identifiable {
         case .echecs: return 0x30D158
         case .n7: return 0x0A84FF
         case .ae: return 0xBF5AF2
-        case .clubZik: return 0xFF375F
         }
     }
 }
