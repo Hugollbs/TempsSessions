@@ -20,6 +20,8 @@ public final class SessionTracker {
     private let now: () -> Date
     /// Horloge monotone (temps écoulé depuis le démarrage du Mac, hors veille). Contrairement à
     /// l'heure du Mac, elle ne saute jamais quand on change l'heure : c'est elle qui mesure les durées.
+    /// Elle ne compte pas la veille : si la notification de veille était manquée, la veille ne serait
+    /// pas comptée non plus (la session serait seulement placée un peu plus tôt dans la journée).
     private let uptime: () -> TimeInterval
     /// Valeur de l'horloge monotone au début de la session en cours. Gardée en mémoire seulement :
     /// une session ne survit jamais à l'app (elle est réparée au lancement suivant).
@@ -40,6 +42,13 @@ public final class SessionTracker {
     }
 
     public var current: Session? { sessions.last(where: { $0.isRunning }) }
+
+    /// Durée de la session en cours, mesurée comme à sa fermeture (horloge monotone) :
+    /// le menu et le widget affichent ainsi la même valeur que celle qui sera enregistrée.
+    public func currentElapsed() -> TimeInterval? {
+        guard let session = current else { return nil }
+        return measuredEnd(of: session, wallClock: now()).timeIntervalSince(session.start)
+    }
 
     @discardableResult
     public func start(_ category: SessionCategory) -> TrackerChange {

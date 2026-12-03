@@ -79,7 +79,7 @@ final class SessionTrackerTests: XCTestCase {
 
     func testHorlogeQuiReculeNeDonneJamaisUneFinAvantLeDebut() throws {
         tracker.start(.divertissement)
-        clock.advance(-500) // ex. changement d'heure ou réglage manuel
+        clock.jump(-500) // l'heure du Mac recule (le temps réel, lui, ne recule jamais)
         tracker.stop()
         let session = tracker.sessions[0]
         // `duration` est déjà bornée à 0 : on vérifie donc la date de fin elle-même.
@@ -191,5 +191,35 @@ final class SessionTrackerTests: XCTestCase {
         let session = tracker.current!
         XCTAssertEqual(session.lastSeen.timeIntervalSince(session.start), 120,
                        "réparation après plantage : on ne compte que le temps vraiment vécu")
+    }
+
+    func testLaSessionSuivanteEstMesureeJusteApresUnSautDHeure() {
+        tracker.start(.ae)
+        clock.advance(600)
+        clock.jump(3_600)
+        tracker.start(.n7)
+        clock.advance(300)
+        guard case let .stopped(n7) = tracker.stop() else { return XCTFail("attendu .stopped") }
+        XCTAssertEqual(n7.end?.timeIntervalSince(n7.start), 300)
+    }
+
+    /// Comportement ACCEPTÉ et documenté (README) : après un recul d'heure, la session suivante
+    /// commence à l'heure du Mac et peut chevaucher la précédente, au plus de la durée du recul.
+    func testApresUnReculLeChevauchementEstBorneParLeRecul() throws {
+        tracker.start(.ae)
+        clock.advance(600)
+        clock.jump(-120)
+        tracker.start(.n7)
+        let finAE = try XCTUnwrap(tracker.sessions[0].end)
+        let debutN7 = tracker.sessions[1].start
+        XCTAssertEqual(finAE.timeIntervalSince(debutN7), 120, "chevauchement = recul de 2 min, pas plus")
+    }
+
+    func testLaDureeAfficheeEnDirectSuitLeTempsReel() {
+        XCTAssertNil(tracker.currentElapsed())
+        tracker.start(.ae)
+        clock.advance(240)
+        clock.jump(-3_600)
+        XCTAssertEqual(tracker.currentElapsed(), 240, "4 min, même si l'heure du Mac a reculé")
     }
 }

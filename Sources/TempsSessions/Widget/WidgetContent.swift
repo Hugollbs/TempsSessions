@@ -23,7 +23,8 @@ struct WidgetContent: Equatable {
 
     private static let idleTint = Color.white.opacity(0.55)
 
-    static func make(for change: TrackerChange, now: Date) -> WidgetContent {
+    /// `runningElapsed` : durée de la session en cours selon le tracker (horloge monotone).
+    static func make(for change: TrackerChange, now: Date, runningElapsed: TimeInterval? = nil) -> WidgetContent {
         switch change {
         case let .started(session, previous):
             let subtitle = previous.map {
@@ -39,7 +40,7 @@ struct WidgetContent: Equatable {
         case let .alreadyRunning(session):
             return WidgetContent(
                 title: session.category.displayName,
-                subtitle: "Déjà en cours · \(DurationFormat.short(session.duration(at: now)))",
+                subtitle: "Déjà en cours · \(DurationFormat.short(runningElapsed ?? session.duration(at: now)))",
                 tint: Color(hex: session.category.colorHex), isActive: true)
         case .nothingToStop:
             return WidgetContent(title: "Rien en cours", subtitle: nil, tint: idleTint, isActive: false)
