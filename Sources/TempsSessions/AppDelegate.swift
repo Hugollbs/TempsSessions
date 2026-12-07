@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Intervalle du « signe de vie » qui borne la perte de données en cas de plantage.
     private let heartbeatInterval: TimeInterval = 60
+    private let defaultCategory: SessionCategory = .divertissement
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let dataFolder = JSONFileStorage.defaultDirectory()
@@ -56,6 +57,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Mode .common : sinon le minuteur est suspendu tant qu'un menu de la barre est ouvert.
         RunLoop.main.add(timer, forMode: .common)
         heartbeatTimer = timer
+        // Rien n'est en cours au lancement (une session laissée par un plantage vient d'être fermée) :
+        // Divertissement sert de catégorie par défaut. ⌃⌥S l'arrête ensuite normalement.
+        if tracker.current == nil { start(defaultCategory) }
     }
 
     /// Quitter l'app termine la session : sinon elle resterait ouverte jusqu'au prochain lancement.
