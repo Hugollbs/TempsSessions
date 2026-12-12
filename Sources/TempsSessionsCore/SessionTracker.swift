@@ -89,6 +89,14 @@ public final class SessionTracker {
         persist()
     }
 
+    /// Note jusqu'où Project a reçu les heures de la session (la fin qui a été envoyée, pas la fin d'aujourd'hui :
+    /// la session a pu avancer pendant l'envoi, et ce qui suit doit repartir).
+    public func markSynced(sessionID id: UUID, until: Date) {
+        guard let index = sessions.firstIndex(where: { $0.id == id }) else { return }
+        sessions[index].syncedUntil = until
+        persist()
+    }
+
     /// À appeler régulièrement : mémorise que l'app est vivante pendant la session en cours.
     public func heartbeat() {
         guard let index = sessions.lastIndex(where: { $0.isRunning }) else { return }

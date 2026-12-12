@@ -36,6 +36,9 @@ public struct Session: Codable, Equatable, Identifiable {
     public var outcome: SessionOutcome?
     /// `true` quand « terminé » a été envoyé à Project (sous forme de proposition).
     public var reportedToProject: Bool?
+    /// Jusqu'où Project a reçu les heures de cette session (voir `reportedEnd`). `nil` : rien n'est arrivé.
+    /// Sert à ne renvoyer que ce qui a changé ; absent des anciens fichiers, qui se lisent donc comme avant.
+    public var syncedUntil: Date?
 
     public init(id: UUID = UUID(), category: SessionCategory, start: Date, end: Date? = nil, lastSeen: Date? = nil,
                 task: TaskRef? = nil) {
@@ -51,6 +54,10 @@ public struct Session: Codable, Equatable, Identifiable {
     public var title: String { task?.stepTitle ?? category.displayName }
 
     public var isRunning: Bool { end == nil }
+
+    /// La fin que Project doit connaître : la vraie fin, ou le dernier signe de vie tant que la session est
+    /// ouverte (comme à la réparation après un plantage). Jamais avant le début.
+    public var reportedEnd: Date { max(start, end ?? lastSeen) }
 
     public func duration(at now: Date) -> TimeInterval {
         max(0, (end ?? now).timeIntervalSince(start))
