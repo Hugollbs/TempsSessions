@@ -141,5 +141,6 @@ final class ProjectTasksTests: XCTestCase {
         XCTAssertEqual(ops.count, 1)
         XCTAssertEqual(ops.first?["op"] as? String, "done_step")
         XCTAssertEqual(ops.first?["step"] as? Int, 42, "Project attend l'identifiant en nombre, pas en texte")
+        XCTAssertEqual(json["auto_apply"] as? Bool, true, "sans cela l'étape attendrait dans Review")
     }
 }

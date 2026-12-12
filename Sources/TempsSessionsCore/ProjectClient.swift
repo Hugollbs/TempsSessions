@@ -55,10 +55,14 @@ public struct ProjectClient {
         do { return try ProjectContext.tasks(from: data) } catch { throw Failure.unreadable }
     }
 
-    /// Envoie « étape terminée » sous forme de proposition : Hugo la valide dans Project.
-    public func sendDone(_ task: TaskRef, spent: TimeInterval) async throws {
+    /// Envoie « étape terminée » sous forme de proposition, que Project applique aussitôt.
+    /// Renvoie `true` quand Project a coché l'étape tout de suite, `false` si la proposition attend dans Review.
+    @discardableResult
+    public func sendDone(_ task: TaskRef, spent: TimeInterval) async throws -> Bool {
         let body = try ProposalBuilder.doneStep(task, spent: spent)
-        _ = try await send(path: "/api/proposals", method: "POST", body: body)
+        let answer = try await send(path: "/api/proposals", method: "POST", body: body)
+        let object = try? JSONSerialization.jsonObject(with: answer) as? [String: Any]
+        return object?["applied"] as? Bool == true
     }
 
     /// Envoie les heures d'une session à Project (`PUT /api/work-sessions/{uuid}`). Renvoie la fin envoyée, ou
