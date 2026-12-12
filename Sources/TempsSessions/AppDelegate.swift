@@ -222,10 +222,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 guard let task = session.task else { continue }
                 let spent = ProjectTime.perStep(self.tracker.sessions, now: Date())[task.stepID] ?? 0
                 do {
-                    try await self.projectClient.sendDone(task, spent: spent)
+                    let applied = try await self.projectClient.sendDone(task, spent: spent)
                     self.tracker.markReported(sessionID: session.id)
-                    self.widget.show(WidgetContent(title: "Envoyé à Project", subtitle: "\(task.stepTitle) · à valider là-bas",
+                    // Si Project n'a pas pu l'appliquer, la proposition attend dans Review comme avant.
+                    self.widget.show(WidgetContent(title: applied ? "Étape cochée dans Project" : "Envoyé à Project",
+                                                   subtitle: applied ? task.stepTitle : "\(task.stepTitle) · à valider là-bas",
                                                    tint: Color(hex: SessionCategory.project.colorHex), isActive: false))
+                } catch let failure as ProjectClient.Failure where failure.isPermanent {
+                    // L'étape n'existe plus dans Project : la renvoyer ne changerait rien, on arrête de réessayer.
+                    self.reportError("« terminé » refusé par Project (\(failure.localizedDescription)), abandonné")
+                    self.tracker.markReported(sessionID: session.id)
+                    self.widget.show(WidgetContent(title: "Étape introuvable dans Project", subtitle: task.stepTitle,
+                                                   tint: .orange, isActive: false))
                 } catch {
                     self.reportError("envoi à Project impossible : \(error.localizedDescription)")
                     if announceFailure {

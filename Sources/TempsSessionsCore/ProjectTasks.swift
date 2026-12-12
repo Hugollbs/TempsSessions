@@ -84,13 +84,20 @@ extension ProjectTime {
 }
 
 /// Le corps de `POST /api/proposals` quand Hugo termine une étape.
-/// Project ne laisse pas ce jeton modifier le plan directement : l'étape est cochée quand Hugo
-/// valide la proposition dans l'app. Les heures passées sont dans le texte, pour qu'il les voie.
+/// `auto_apply` : Project applique tout de suite une proposition faite seulement d'étapes terminées (et refuse
+/// toute autre chose), donc l'étape est cochée sans passer par « Review ». Le jeton ne peut rien faire d'autre
+/// du plan. Les heures passées sont dans le texte, pour que la trace soit lisible.
 public enum ProposalBuilder {
     private struct Body: Encodable {
         let title: String
         let summary: String
         let ops: [Operation]
+        let autoApply = true
+
+        enum CodingKeys: String, CodingKey {
+            case title, summary, ops
+            case autoApply = "auto_apply"
+        }
     }
     private struct Operation: Encodable {
         let op: String

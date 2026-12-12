@@ -54,8 +54,10 @@ Choisir une étape ferme la session en cours et en lance une dans la catégorie 
 - **Fin de session.** Quand tu arrêtes (`⌃⌥S`) ou changes d'activité depuis une étape, un mini-choix demande
   **Terminé** ou **À reprendre** (présélectionné). `Esc` ignore la question : l'étape reste à faire. Pas de question
   quand la session se ferme toute seule (veille, écran verrouillé).
-- **Terminé** envoie à Project une *proposition* « étape terminée » (avec le temps mesuré) que tu valides dans Project :
-  le jeton de l'app ne peut pas modifier le plan directement. Si le serveur est injoignable, l'envoi est retenté au
+- **Terminé** coche l'étape dans Project tout de suite : l'app envoie une proposition « étape terminée » (avec le temps
+  mesuré) que Project applique aussitôt. Le jeton ne peut appliquer que ça (une proposition faite seulement d'étapes
+  terminées) et rien d'autre du plan. Il n'y a pas d'annulation : une étape cochée par erreur se décoche dans Project comme
+  les autres. Si le serveur est injoignable, l'envoi est retenté au
   prochain lancement ou à la prochaine ouverture du panneau.
 - Le menu liste les dernières étapes travaillées avec le temps réel passé (✓ terminé, ↻ à reprendre).
 

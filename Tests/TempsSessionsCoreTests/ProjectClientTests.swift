@@ -81,9 +81,10 @@ final class ProjectClientTests: XCTestCase {
 
     func testTerminerUneEtapePosteUneProposition() async throws {
         try configure()
-        StubURLProtocol.handler = { _ in (201, Data(#"{"id":5}"#.utf8)) }
+        StubURLProtocol.handler = { _ in (201, Data(#"{"id":5,"applied":true}"#.utf8)) }
         let task = TaskRef(projectID: 1, projectName: "Alpha", stepID: 10, stepTitle: "Lire")
-        try await client.sendDone(task, spent: 3600)
+        let applied = try await client.sendDone(task, spent: 3600)
+        XCTAssertTrue(applied, "Project dit qu'il a coché l'étape")
         let request = try XCTUnwrap(StubURLProtocol.lastRequest)
         XCTAssertEqual(request.httpMethod, "POST")
         XCTAssertEqual(request.url?.path, "/api/proposals")
@@ -92,6 +93,18 @@ final class ProjectClientTests: XCTestCase {
         let ops = try XCTUnwrap(json["ops"] as? [[String: Any]])
         XCTAssertEqual(ops.first?["op"] as? String, "done_step")
         XCTAssertEqual(ops.first?["step"] as? Int, 10)
+        XCTAssertEqual(json["auto_apply"] as? Bool, true)
+    }
+
+    func testUneEtapeNonAppliqueeAttendDansReview() async throws {
+        try configure()
+        let task = TaskRef(projectID: 1, projectName: "Alpha", stepID: 10, stepTitle: "Lire")
+        // Réponse sans « applied » (un ancien Project) ou avec applied=false : la proposition attend.
+        for answer in [#"{"id":5}"#, #"{"id":5,"applied":false}"#] {
+            StubURLProtocol.handler = { _ in (201, Data(answer.utf8)) }
+            let applied = try await client.sendDone(task, spent: 60)
+            XCTAssertFalse(applied, answer)
+        }
     }
 
     func testJetonRefuseDonneUneErreurClaire() async throws {
