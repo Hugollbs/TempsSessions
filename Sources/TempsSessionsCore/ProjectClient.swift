@@ -10,6 +10,13 @@ public struct ProjectClient {
         case refused(Int)
         case unreadable
 
+        /// Un refus que réessayer ne changera pas : le projet n'existe plus (404) ou les données sont refusées
+        /// (400, 422). À la différence d'un réseau coupé ou d'un jeton refusé, on n'insiste pas.
+        public var isPermanent: Bool {
+            if case let .refused(code) = self { return [400, 404, 422].contains(code) }
+            return false
+        }
+
         public var errorDescription: String? {
             switch self {
             case .notConfigured: return "Project non configuré (~/.config/project)"
@@ -48,6 +55,15 @@ public struct ProjectClient {
     public func sendDone(_ task: TaskRef, spent: TimeInterval) async throws {
         let body = try ProposalBuilder.doneStep(task, spent: spent)
         _ = try await send(path: "/api/proposals", method: "POST", body: body)
+    }
+
+    /// Envoie les heures d'une session à Project (`PUT /api/work-sessions/{uuid}`). Renvoie la fin envoyée, ou
+    /// `nil` si la session n'a pas d'étape (rien à envoyer).
+    @discardableResult
+    public func sendWork(_ session: Session) async throws -> Date? {
+        guard let (body, end) = try WorkSessionBuilder.body(for: session) else { return nil }
+        _ = try await send(path: "/api/work-sessions/\(session.id.uuidString.lowercased())", method: "PUT", body: body)
+        return end
     }
 
     // MARK: - Privé

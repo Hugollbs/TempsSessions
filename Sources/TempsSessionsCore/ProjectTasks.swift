@@ -107,3 +107,51 @@ public enum ProposalBuilder {
         return try JSONEncoder().encode(body)
     }
 }
+
+extension ProjectTime {
+    /// Les sessions dont Project n'a pas (ou plus) les bonnes heures : celles qui portent sur une étape, qui ont
+    /// duré, et qu'on n'a pas encore envoyées jusqu'à leur fin actuelle. La plus ancienne d'abord.
+    /// Une session sans étape n'appartient à aucun projet : elle reste chez toi, dans tes statistiques.
+    /// On compare à la seconde, comme le fichier : une date relue du disque a perdu ses fractions.
+    public static func pendingWork(_ sessions: [Session]) -> [Session] {
+        func seconds(_ date: Date) -> Int { Int(date.timeIntervalSince1970.rounded(.down)) }
+        return sessions.filter { session in
+            guard session.task != nil, seconds(session.reportedEnd) > seconds(session.start) else { return false }
+            guard let synced = session.syncedUntil else { return true }
+            return seconds(session.reportedEnd) > seconds(synced)
+        }
+        .sorted { $0.start < $1.start }
+    }
+}
+
+/// Le corps de `PUT /api/work-sessions/{uuid}` : une période de travail sur une étape.
+/// L'identifiant de la session sert de clé chez Project : renvoyer la même session la remplace au lieu de
+/// l'ajouter, donc un réessai ou une session ouverte envoyée chaque minute ne compte jamais deux fois.
+public enum WorkSessionBuilder {
+    private struct Body: Encodable {
+        let projectID: Int
+        let stepID: Int
+        let start: String
+        let end: String
+
+        enum CodingKeys: String, CodingKey {
+            case projectID = "project_id", stepID = "step_id", start, end
+        }
+    }
+
+    /// `nil` si la session n'a pas d'étape. `end` est la fin qu'on envoie (à rapporter ensuite à `markSynced`).
+    public static func body(for session: Session) throws -> (data: Data, end: Date)? {
+        guard let task = session.task else { return nil }
+        let end = session.reportedEnd
+        let body = Body(projectID: task.projectID, stepID: task.stepID, start: format(session.start), end: format(end))
+        return (try JSONEncoder().encode(body), end)
+    }
+
+    /// RFC 3339 en UTC, à la seconde : le format que Project relit.
+    static func format(_ date: Date) -> String {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime]
+        formatter.timeZone = TimeZone(identifier: "UTC")
+        return formatter.string(from: date)
+    }
+}

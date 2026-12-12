@@ -11,6 +11,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let projectClient = ProjectClient()
     /// Un seul envoi à Project à la fois : deux envois en parallèle pourraient poster deux fois la même étape.
     private var isReporting = false
+    /// Un seul envoi d'heures à la fois : le battement d'une minute ne doit pas en lancer un second par-dessus.
+    private var isSyncingWork = false
+    /// Pourquoi les heures n'arrivent pas dans Project (réseau coupé…). `nil` : tout va bien, ou Project n'est pas configuré.
+    private var workSyncProblem: String?
     private var statusMenu: StatusMenuController?
     private var statsWindow: StatsWindowController?
     private var heartbeatTimer: Timer?
@@ -61,9 +65,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statsWindow = StatsWindowController(sessionsProvider: { [weak self] in self?.tracker.sessions ?? [] })
         observeAbsence()
         sendPendingReports(announceFailure: false)
+        sendPendingWork()
         let timer = Timer(timeInterval: heartbeatInterval, repeats: true) { [weak self] _ in
             // Le minuteur est planifié sur la boucle principale : on est bien sur le thread principal.
-            MainActor.assumeIsolated { self?.tracker.heartbeat() }
+            MainActor.assumeIsolated {
+                self?.tracker.heartbeat()
+                self?.sendPendingWork()
+            }
         }
         // Mode .common : sinon le minuteur est suspendu tant qu'un menu de la barre est ouvert.
         RunLoop.main.add(timer, forMode: .common)
@@ -159,6 +167,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusMenu?.refresh()
         statsWindow?.refresh()
         askOutcomeIfNeeded(after: change)
+        sendPendingWork()
     }
 
     // MARK: - Project : choix de la tâche, fin de session
@@ -229,6 +238,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    // MARK: - Project : les heures travaillées
+
+    /// Envoie à Project les heures des sessions faites sur une étape (la session en cours comprise, jusqu'à son
+    /// dernier signe de vie). Sans Project, sans réseau ou sans jeton, l'app marche exactement comme avant :
+    /// rien n'est perdu, les heures restent dans les sessions et partent dès que c'est possible.
+    private func sendPendingWork() {
+        guard !isSyncingWork else { return }
+        let pending = ProjectTime.pendingWork(tracker.sessions)
+        guard !pending.isEmpty else {
+            workSyncProblem = nil
+            return
+        }
+        isSyncingWork = true
+        Task { [weak self] in
+            guard let self else { return }
+            defer { self.isSyncingWork = false; self.statusMenu?.refresh() }
+            for session in pending {
+                do {
+                    if let sent = try await self.projectClient.sendWork(session) {
+                        self.tracker.markSynced(sessionID: session.id, until: sent)
+                    }
+                    self.workSyncProblem = nil
+                } catch let failure as ProjectClient.Failure where failure.isPermanent {
+                    // Le projet n'existe plus ou refuse ces données : réessayer ne changerait rien, on passe à la suite.
+                    self.reportError("heures refusées par Project (\(failure.localizedDescription)), session ignorée")
+                    self.tracker.markSynced(sessionID: session.id, until: session.reportedEnd)
+                } catch ProjectClient.Failure.notConfigured {
+                    // Pas de Project sur ce Mac : usage autonome, rien à signaler.
+                    self.workSyncProblem = nil
+                    return
+                } catch {
+                    self.workSyncProblem = error.localizedDescription
+                    return
+                }
+            }
+        }
+    }
+
     // MARK: - Absence : veille, écran éteint, verrouillage
 
     /// Quand tu n'es plus devant le Mac, la session se ferme à cet instant.
@@ -256,6 +303,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             debugLog("session fermée (absence : \(reason))")
             statusMenu?.refresh()
             statsWindow?.refresh()
+            sendPendingWork()
         }
     }
 
@@ -269,6 +317,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if let lastSaveError {
             warnings.append("Sauvegarde impossible : \(lastSaveError)")
+        }
+        if let workSyncProblem {
+            warnings.append("Heures non envoyées à Project : \(workSyncProblem)")
         }
         return warnings
     }

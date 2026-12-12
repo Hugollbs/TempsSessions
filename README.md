@@ -63,6 +63,23 @@ Connexion : l'app lit `~/.config/project/server` et `~/.config/project/token` (l
 appel, sans les recopier. Pour vérifier : `TempsSessions --check-project` (lecture seule). Si Tailscale est coupé,
 le panneau affiche la dernière liste connue (« hors ligne »), ou « Project injoignable » s'il n'en a pas.
 
+### Tes heures dans Project
+
+Chaque session faite **sur une étape** (lancée par `⌃⌥T`) est envoyée à Project avec l'identifiant du projet et de
+l'étape : c'est la source des heures réelles que `/project` lit pour recalibrer les estimations. Il n'y a plus de nom à
+faire correspondre à la main.
+
+- **Une session par étape.** Le temps N7, AE, Échecs ou Divertissement lancé au raccourci classique reste chez toi,
+  dans tes statistiques : il n'appartient à aucun projet, donc il n'est pas envoyé.
+- **Ça marche sans Project.** Sans `~/.config/project`, hors ligne ou si plante est éteint, l'app fonctionne comme avant.
+  Les heures restent dans `sessions.json` et partent dès que c'est possible (au lancement, à chaque changement de session,
+  puis chaque minute). Un `⚠︎` dans le menu dit « Heures non envoyées à Project » tant que ça échoue.
+- **Jamais deux fois.** La session est envoyée avec son identifiant : la renvoyer remplace la précédente. Une session en
+  cours est envoyée chaque minute jusqu'à son dernier signe de vie.
+- **Tes anciennes sessions avec une étape** (créées depuis `⌃⌥T`) partent au premier lancement ; les autres, sans étape,
+  restent en local.
+- Si le projet a disparu de Project (404) ou refuse les données (400, 422), la session est ignorée, sans réessayer.
+
 ## Statistiques
 
 Menu de la barre → **Statistiques…** ouvre un tableau de bord (clair ou sombre selon ton Mac).
