@@ -12,8 +12,12 @@ enum PreviewRenderer {
         let echecs = Session(category: .echecs, start: earlier, end: now)
 
         var samples: [WidgetContent] = SessionCategory.allCases.map { category in
-            WidgetContent.make(
-                for: .started(Session(category: category, start: now), previous: category == .echecs ? nil : echecs),
+            // L'étape de Project a un titre et un projet : on montre comment ils s'affichent.
+            let task = category == .project
+                ? TaskRef(projectID: 1, projectName: "Projet exemple", stepID: 1, stepTitle: "Rédiger le rapport de TP")
+                : nil
+            return WidgetContent.make(
+                for: .started(Session(category: category, start: now, task: task), previous: category == .echecs ? nil : echecs),
                 now: now)
         }
         samples.append(.make(for: .stopped(echecs), now: now))

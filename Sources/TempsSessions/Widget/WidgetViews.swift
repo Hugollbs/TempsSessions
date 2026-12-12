@@ -37,14 +37,18 @@ struct WidgetCapsule: View {
                 Text(content.title)
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white)
+                    .lineLimit(1)
                 if let subtitle = content.subtitle {
                     Text(subtitle)
                         .font(.system(size: 11, weight: .medium))
                         .monospacedDigit()
                         .foregroundStyle(.white.opacity(0.55))
+                        .lineLimit(1)
                 }
             }
             .contentTransition(.numericText())
+            // Le titre d'une étape de Project peut être long : on le coupe au lieu de déborder de la fenêtre.
+            .frame(maxWidth: 250, alignment: .leading)
             // Pas de Spacer : la capsule épouse son texte au lieu de remplir la fenêtre.
         }
         .frame(minWidth: 164, alignment: .leading)
