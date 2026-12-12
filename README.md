@@ -20,6 +20,7 @@ Tous les raccourcis sont globaux : ils marchent quelle que soit l'app au premier
 | `⌃⌥E` | Échecs |
 | `⌃⌥N` | N7 |
 | `⌃⌥A` | AE |
+| `⌃⌥T` | Choisir une étape de Project (panneau en haut à droite) |
 | `⌃⌥S` | Arrêter la session en cours |
 
 Les lettres suivent **la disposition de ton clavier** (AZERTY, QWERTY…), y compris si tu en changes.
@@ -39,6 +40,27 @@ Les lettres suivent **la disposition de ton clavier** (AZERTY, QWERTY…), y com
 - L'icône de la barre de menus montre la catégorie et la durée. Son menu donne les totaux du jour
   et de la semaine, et permet de lancer ou d'arrêter une catégorie à la souris.
 
+## Étapes de Project (`⌃⌥T`)
+
+`⌃⌥T` ouvre un panneau en haut à droite avec le **prochain pas de chaque projet** de Project, du plus exigeant
+(heures par jour) au moins exigeant. `↑` `↓` choisissent, `⏎` lance, `Esc` (ou `⌃⌥T` de nouveau) ferme.
+Choisir une étape ferme la session en cours et en lance une dans la catégorie **Project**, avec l'étape enregistrée.
+
+- Le panneau prend le clavier **sans activer l'app** : l'app où tu travailles reste au premier plan.
+- Une ligne montre le temps déjà passé sur l'étape (« déjà 1 h 20 ») et si elle est « à reprendre » ; une étape
+  laissée à reprendre est présélectionnée à l'ouverture suivante.
+- **Fin de session.** Quand tu arrêtes (`⌃⌥S`) ou changes d'activité depuis une étape, un mini-choix demande
+  **Terminé** ou **À reprendre** (présélectionné). `Esc` ignore la question : l'étape reste à faire. Pas de question
+  quand la session se ferme toute seule (veille, écran verrouillé).
+- **Terminé** envoie à Project une *proposition* « étape terminée » (avec le temps mesuré) que tu valides dans Project :
+  le jeton de l'app ne peut pas modifier le plan directement. Si le serveur est injoignable, l'envoi est retenté au
+  prochain lancement ou à la prochaine ouverture du panneau.
+- Le menu liste les dernières étapes travaillées avec le temps réel passé (✓ terminé, ↻ à reprendre).
+
+Connexion : l'app lit `~/.config/project/server` et `~/.config/project/token` (les mêmes que le skill `/project`) à chaque
+appel, sans les recopier. Pour vérifier : `TempsSessions --check-project` (lecture seule). Si Tailscale est coupé,
+le panneau affiche la dernière liste connue (« hors ligne »), ou « Project injoignable » s'il n'en a pas.
+
 ## Statistiques
 
 Menu de la barre → **Statistiques…** ouvre un tableau de bord (clair ou sombre selon ton Mac).
@@ -51,6 +73,8 @@ Les heures affichées sont dans le fuseau de ton Mac.
 
 ## Limites connues
 
+- Les sessions « Project » forment une catégorie à part : leur temps ne s'ajoute pas à N7 ou AE. Une version de l'app
+  antérieure à 1.2.0 ne sait pas lire un fichier qui les contient (copie de sécurité dans `sauvegardes/`).
 - `⌃⌥` est aussi le modificateur de VoiceOver : les raccourcis peuvent entrer en conflit s'il est actif.
 - Un changement d'utilisateur rapide (sans verrouiller l'écran) ne ferme pas la session.
 - Les dates sont enregistrées à la seconde près.

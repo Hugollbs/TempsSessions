@@ -51,8 +51,9 @@ public final class SessionTracker {
     }
 
     @discardableResult
-    public func start(_ category: SessionCategory) -> TrackerChange {
-        if let running = current, running.category == category {
+    public func start(_ category: SessionCategory, task: TaskRef? = nil) -> TrackerChange {
+        // Même catégorie mais autre étape de Project : c'est un vrai changement, la précédente se ferme.
+        if let running = current, running.category == category, running.task == task {
             return .alreadyRunning(running)
         }
         let instant = now()
@@ -60,7 +61,7 @@ public final class SessionTracker {
         // Le début suit l'heure du Mac telle qu'elle est maintenant. Si l'heure a reculé pendant la
         // session précédente, les deux peuvent se chevaucher, au plus de la durée du recul : c'est
         // borné, alors que repousser le début propageait une heure fausse à toutes les sessions.
-        let session = Session(category: category, start: instant)
+        let session = Session(category: category, start: instant, task: task)
         currentStartUptime = uptime()
         sessions.append(session)
         persist()
@@ -72,6 +73,20 @@ public final class SessionTracker {
         guard let closed = closeCurrent(at: now()) else { return .nothingToStop }
         persist()
         return .stopped(closed)
+    }
+
+    /// Enregistre la réponse de fin de session (terminé / à reprendre). Sans effet si la session n'existe pas.
+    public func setOutcome(_ outcome: SessionOutcome?, forSession id: UUID) {
+        guard let index = sessions.firstIndex(where: { $0.id == id }) else { return }
+        sessions[index].outcome = outcome
+        persist()
+    }
+
+    /// Note que « terminé » est bien arrivé dans Project : on ne le renverra pas.
+    public func markReported(sessionID id: UUID) {
+        guard let index = sessions.firstIndex(where: { $0.id == id }) else { return }
+        sessions[index].reportedToProject = true
+        persist()
     }
 
     /// À appeler régulièrement : mémorise que l'app est vivante pendant la session en cours.

@@ -57,11 +57,17 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         if let session = tracker.current {
             button.image = Self.dot(color: NSColor(hex: session.category.colorHex), size: 9)
             let elapsed = DurationFormat.short(tracker.currentElapsed() ?? 0)
-            button.title = " \(session.category.displayName) · \(elapsed)"
+            button.title = " \(Self.barTitle(for: session)) · \(elapsed)\(pomodoroSuffix())"
         } else {
             button.image = Self.ring()
             button.title = ""
         }
+    }
+
+    /// « · pause dans 38 min » pour N7 et Project, rien pour les autres catégories.
+    private func pomodoroSuffix() -> String {
+        guard let state = Pomodoro.state(sessions: tracker.sessions, runningElapsed: tracker.currentElapsed()) else { return "" }
+        return " · \(Pomodoro.label(for: state))"
     }
 
     // MARK: - Menu
@@ -71,7 +77,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         let now = Date()
 
         if let session = tracker.current {
-            menu.addItem(disabled("\(session.category.displayName) · \(DurationFormat.short(tracker.currentElapsed() ?? 0))"))
+            menu.addItem(disabled("\(Self.menuTitle(for: session)) · \(DurationFormat.short(tracker.currentElapsed() ?? 0))\(pomodoroSuffix())"))
         } else {
             menu.addItem(disabled("Aucune session en cours"))
         }
@@ -98,6 +104,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
         addStats(title: "Cette semaine", interval: Stats.thisWeek(now: now), now: now, to: menu)
         menu.addItem(.separator())
+        if addSteps(now: now, to: menu) { menu.addItem(.separator()) }
 
         for warning in warnings() {
             menu.addItem(disabled("⚠︎ \(warning)"))
@@ -110,6 +117,46 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         folder.target = self
         menu.addItem(folder)
         menu.addItem(NSMenuItem(title: "Quitter Temps Sessions", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+    }
+
+    /// Les dernières étapes de Project travaillées, avec le temps réel passé dessus (toutes sessions confondues).
+    /// Renvoie `false` si rien n'a encore été fait sur une étape : pas de section vide.
+    private func addSteps(now: Date, to menu: NSMenu) -> Bool {
+        var seen = Set<Int>()
+        var steps: [TaskRef] = []
+        for session in tracker.sessions.reversed() {
+            guard let task = session.task, seen.insert(task.stepID).inserted else { continue }
+            steps.append(task)
+            if steps.count == Self.stepsShown { break }
+        }
+        guard !steps.isEmpty else { return false }
+        let totals = ProjectTime.perStep(tracker.sessions, now: now)
+        menu.addItem(header("Étapes de Project"))
+        for task in steps {
+            let mark: String
+            switch ProjectTime.lastOutcome(forStep: task.stepID, in: tracker.sessions) {
+            case .done: mark = " ✓"
+            case .toResume: mark = " ↻"
+            case nil: mark = ""
+            }
+            menu.addItem(statLine(Self.clipped(task.stepTitle, 26) + mark, DurationFormat.short(totals[task.stepID] ?? 0)))
+        }
+        return true
+    }
+
+    private static let stepsShown = 6
+
+    /// Dans la barre de menus la place est comptée : le titre d'une étape est raccourci.
+    private static func barTitle(for session: Session) -> String {
+        session.task.map { clipped($0.stepTitle, 22) } ?? session.category.displayName
+    }
+
+    private static func menuTitle(for session: Session) -> String {
+        session.task.map { "\($0.projectName) · \(clipped($0.stepTitle, 30))" } ?? session.category.displayName
+    }
+
+    private static func clipped(_ text: String, _ limit: Int) -> String {
+        text.count <= limit ? text : String(text.prefix(limit - 1)) + "…"
     }
 
     private func addStats(title: String, interval: DateInterval, now: Date, to menu: NSMenu) {
