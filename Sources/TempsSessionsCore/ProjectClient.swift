@@ -8,12 +8,15 @@ public struct ProjectClient {
         case notConfigured
         case unreachable(String)
         case refused(Int)
+        /// Un refus qui vient bien de Project (corps `{"error": …}`) et que réessayer ne changera pas : le projet
+        /// n'existe plus (404) ou les données sont refusées (400, 422).
+        case rejected(Int)
         case unreadable
 
-        /// Un refus que réessayer ne changera pas : le projet n'existe plus (404) ou les données sont refusées
-        /// (400, 422). À la différence d'un réseau coupé ou d'un jeton refusé, on n'insiste pas.
+        /// Seul un refus de Project lui-même est définitif. Un 404 sans le corps de Project (mauvaise adresse,
+        /// route pas encore déployée, proxy) peut disparaître demain : on réessaie, on n'abandonne rien.
         public var isPermanent: Bool {
-            if case let .refused(code) = self { return [400, 404, 422].contains(code) }
+            if case .rejected = self { return true }
             return false
         }
 
@@ -21,6 +24,7 @@ public struct ProjectClient {
             switch self {
             case .notConfigured: return "Project non configuré (~/.config/project)"
             case let .unreachable(reason): return "Project injoignable (\(reason))"
+            case let .rejected(code): return "Project a refusé ces données (\(code))"
             case let .refused(code): return code == 401 ? "Project refuse le jeton" : "Project a répondu \(code)"
             case .unreadable: return "Réponse de Project illisible"
             }
@@ -80,13 +84,21 @@ public struct ProjectClient {
         do {
             let (data, response) = try await session.data(for: request)
             let code = (response as? HTTPURLResponse)?.statusCode ?? 0
-            guard (200..<300).contains(code) else { throw Failure.refused(code) }
+            guard (200..<300).contains(code) else {
+                throw Self.isProjectError(data) && [400, 404, 422].contains(code) ? Failure.rejected(code) : Failure.refused(code)
+            }
             return data
         } catch let failure as Failure {
             throw failure
         } catch {
             throw Failure.unreachable((error as? URLError)?.code == .timedOut ? "délai dépassé" : "réseau")
         }
+    }
+
+    /// Les erreurs de Project sont du JSON `{"error": "…"}` : une page HTML ou un corps vide ne viennent pas de lui.
+    private static func isProjectError(_ data: Data) -> Bool {
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return false }
+        return object["error"] is String
     }
 
     private func configuration() throws -> (server: String, token: String) {

@@ -261,9 +261,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     }
                     self.workSyncProblem = nil
                 } catch let failure as ProjectClient.Failure where failure.isPermanent {
-                    // Le projet n'existe plus ou refuse ces données : réessayer ne changerait rien, on passe à la suite.
+                    // Le projet n'existe plus ou Project refuse ces données (une session de plus de 24 h, par exemple) :
+                    // réessayer ne changerait rien. « Envoyée jusqu'à la fin des temps » = on n'y revient jamais,
+                    // même si la session en cours continue d'avancer (sinon elle serait refusée à chaque minute).
                     self.reportError("heures refusées par Project (\(failure.localizedDescription)), session ignorée")
-                    self.tracker.markSynced(sessionID: session.id, until: session.reportedEnd)
+                    self.tracker.markSynced(sessionID: session.id, until: .distantFuture)
                 } catch ProjectClient.Failure.notConfigured {
                     // Pas de Project sur ce Mac : usage autonome, rien à signaler.
                     self.workSyncProblem = nil

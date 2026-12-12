@@ -100,6 +100,23 @@ final class ProjectWorkTests: XCTestCase {
         XCTAssertEqual(ProjectTime.pendingWork(sessions).count, 1)
     }
 
+    func testUneSessionIgnoreeNeRepartJamaisMemeSiElleAvance() throws {
+        tracker.start(.n7, task: step)
+        clock.advance(60)
+        tracker.heartbeat()
+        let session = try XCTUnwrap(ProjectTime.pendingWork(tracker.sessions).first)
+        tracker.markSynced(sessionID: session.id, until: .distantFuture)
+        clock.advance(3600)
+        tracker.heartbeat()
+        tracker.stop()
+        XCTAssertTrue(ProjectTime.pendingWork(tracker.sessions).isEmpty)
+        // La date lointaine survit à l'écriture et à la relecture du fichier.
+        let encoder = JSONEncoder(); encoder.dateEncodingStrategy = .iso8601
+        let decoder = JSONDecoder(); decoder.dateDecodingStrategy = .iso8601
+        let reloaded = try decoder.decode([Session].self, from: encoder.encode(tracker.sessions))
+        XCTAssertTrue(ProjectTime.pendingWork(reloaded).isEmpty)
+    }
+
     func testMarquerUneSessionInconnueNeFaitRien() {
         tracker.start(.n7, task: step)
         let saves = storage.saveCount
@@ -190,16 +207,23 @@ final class ProjectWorkClientTests: XCTestCase {
         } catch { XCTFail("\(error)") }
     }
 
-    func testUnRefusDefinitifNEstPasUnReseauCoupe() async throws {
+    func testSeulUnRefusDeProjectEstDefinitif() async throws {
         try configure()
-        for (code, permanent) in [(404, true), (400, true), (422, true), (401, false), (500, false)] {
-            StubURLProtocol.handler = { _ in (code, Data()) }
+        let projectError = Data(#"{"error":"Not found"}"#.utf8)
+        // (code, corps, définitif ?) : un 404 sans le corps de Project n'est pas un abandon.
+        let cases: [(Int, Data, Bool)] = [
+            (404, projectError, true), (400, projectError, true), (422, projectError, true),
+            (404, Data(), false), (404, Data("<html>not found</html>".utf8), false),
+            (401, projectError, false), (500, projectError, false),
+        ]
+        for (code, body, permanent) in cases {
+            StubURLProtocol.handler = { _ in (code, body) }
             do {
                 _ = try await client.sendWork(finishedSession())
                 XCTFail("\(code) doit échouer")
             } catch let failure as ProjectClient.Failure {
-                XCTAssertEqual(failure, .refused(code))
-                XCTAssertEqual(failure.isPermanent, permanent, "code \(code)")
+                XCTAssertEqual(failure.isPermanent, permanent, "code \(code), corps \(body.count) octets")
+                XCTAssertEqual(failure, permanent ? .rejected(code) : .refused(code))
             }
         }
     }
