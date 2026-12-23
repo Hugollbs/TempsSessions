@@ -67,7 +67,9 @@ final class StatsPeriodTests: XCTestCase {
     }
 
     func testLaNavigationNeConcernePasLesAutresPeriodes() {
-        XCTAssertEqual(StatsPeriod(kind: .last7).shifted(by: -1), StatsPeriod(kind: .last7))
+        // Une seule instance : deux `StatsPeriod()` n'ont pas la même date par défaut.
+        let last7 = StatsPeriod(kind: .last7)
+        XCTAssertEqual(last7.shifted(by: -1), last7)
         XCTAssertEqual(StatsPeriod(kind: .all).shifted(by: -1).offset, 0)
     }
 

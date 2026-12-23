@@ -1,5 +1,7 @@
 # Temps Sessions
 
+> **In English:** macOS menu bar app to track time per activity with global keyboard shortcuts, with a statistics dashboard. Written in Swift, data stays local.
+
 App macOS (barre de menus) pour mesurer son temps **par activité, au clavier**.
 
 Pas de minuteur à régler à l'avance : un raccourci global lance une catégorie, et lancer
