@@ -1,6 +1,7 @@
 # Temps Sessions
 
-> **In English:** macOS menu bar app to track time per activity with global keyboard shortcuts, with a statistics dashboard. Written in Swift, data stays local.
+> **In English:** macOS menu bar app to track time per activity with global keyboard shortcuts, with a statistics dashboard. Written in Swift, data stays local by default.
+> This is a personal tool: the category names are mine (editable in `Sources/TempsSessionsCore/SessionCategory.swift`), and the link with my planning app, *Project*, is optional: the app works without it.
 
 App macOS (barre de menus) pour mesurer son temps **par activité, au clavier**.
 
@@ -121,7 +122,7 @@ Aucune permission système (Accessibilité, enregistrement d'écran…) n'est de
 
 ## Données
 
-Tout reste **en local**, rien n'est envoyé sur le réseau. Les sessions sont dans un fichier JSON lisible :
+Tout reste **en local**, sauf si la connexion à Project est configurée (voir [Étapes de Project](#étapes-de-project-t)) : les heures des sessions faites sur une étape lui sont alors envoyées. Les sessions sont dans un fichier JSON lisible :
 
 ```
 ~/Library/Application Support/TempsSessions/sessions.json
