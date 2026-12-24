@@ -5,25 +5,28 @@ public struct ProjectTask: Equatable, Identifiable {
     public let ref: TaskRef
     /// Heures par jour que ce projet demande aujourd'hui (sert à classer les propositions).
     public let demand: Double
+    /// Couleur du projet dans Project (0xRRGGBB). `nil` si Project ne la donne pas (ancien serveur) :
+    /// l'overlay garde alors la couleur de la catégorie.
+    public let colorHex: UInt32?
 
     public var id: Int { ref.stepID }
 
-    public init(ref: TaskRef, demand: Double) {
+    public init(ref: TaskRef, demand: Double, colorHex: UInt32? = nil) {
         self.ref = ref
         self.demand = demand
+        self.colorHex = colorHex
     }
 }
 
 /// Lecture de la réponse de `GET /api/context` de Project. Pure : pas de réseau ici, donc testable.
 public enum ProjectContext {
-    public static let defaultLimit = 8
-
     // On ne décode que ce qu'on utilise : si Project ajoute d'autres champs, rien ne casse.
     private struct Context: Decodable { let projects: [Project] }
     private struct Project: Decodable {
         let id: Int
         let name: String
         let demand: Double?
+        let color: String?
         let steps: [Step]?
     }
     private struct Step: Decodable {
@@ -31,20 +34,30 @@ public enum ProjectContext {
         let title: String
     }
 
+    /// « #rrggbb » (comme Project l'écrit) vers 0xRRGGBB. `nil` si le texte n'a pas ce format.
+    static func parseColor(_ text: String?) -> UInt32? {
+        guard var hex = text, hex.hasPrefix("#") else { return nil }
+        hex.removeFirst()
+        guard hex.count == 6 else { return nil }
+        return UInt32(hex, radix: 16)
+    }
+
     /// Le prochain pas (première étape) de chaque projet, du plus exigeant au moins exigeant.
-    /// Un projet sans étape n'a rien à proposer : il est ignoré.
-    public static func tasks(from data: Data, limit: Int = defaultLimit) throws -> [ProjectTask] {
+    /// Un projet sans étape n'a rien à proposer (une session s'attache à une étape) : il est ignoré.
+    /// `limit` : `nil` = tous les projets.
+    public static func tasks(from data: Data, limit: Int? = nil) throws -> [ProjectTask] {
         let context = try JSONDecoder().decode(Context.self, from: data)
         let tasks = context.projects.compactMap { project -> ProjectTask? in
             guard let first = project.steps?.first else { return nil }
             let ref = TaskRef(projectID: project.id, projectName: project.name,
                               stepID: first.id, stepTitle: first.title)
-            return ProjectTask(ref: ref, demand: project.demand ?? 0)
+            return ProjectTask(ref: ref, demand: project.demand ?? 0, colorHex: parseColor(project.color))
         }
         // À demande égale, l'ordre alphabétique rend le classement stable d'un appel à l'autre.
         let sorted = tasks.sorted {
             $0.demand != $1.demand ? $0.demand > $1.demand : $0.ref.projectName.lowercased() < $1.ref.projectName.lowercased()
         }
+        guard let limit else { return sorted }
         return Array(sorted.prefix(max(0, limit)))
     }
 }

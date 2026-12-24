@@ -15,13 +15,7 @@ struct OverlayCard: View {
             case let .message(text):
                 message(text, symbol: "exclamationmark.triangle")
             case let .rows(rows):
-                VStack(spacing: 0) {
-                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                        rowView(row, selected: index == model.cursor.index)
-                            .contentShape(Rectangle())
-                            .onTapGesture { onSelect(index) }
-                    }
-                }
+                rowsList(rows)
             }
             Text(model.footer)
                 .font(.system(size: 10, weight: .medium))
@@ -35,6 +29,37 @@ struct OverlayCard: View {
         .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.black.opacity(0.96)))
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5))
         .shadow(color: .black.opacity(0.35), radius: 16, x: 0, y: 8)
+    }
+
+    private func rowButtons(_ rows: [OverlayRow]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                rowView(row, selected: index == model.cursor.index)
+                    .contentShape(Rectangle())
+                    .onTapGesture { onSelect(index) }
+            }
+        }
+    }
+
+    /// Une liste courte s'affiche telle quelle ; une longue défile et suit le curseur (↑ ↓).
+    @ViewBuilder
+    private func rowsList(_ rows: [OverlayRow]) -> some View {
+        if rows.count <= OverlayLayout.maxVisibleRows {
+            rowButtons(rows)
+        } else {
+            ScrollViewReader { proxy in
+                ScrollView(.vertical, showsIndicators: false) { rowButtons(rows) }
+                    .frame(height: CGFloat(OverlayLayout.visibleRows(rows.count)) * OverlayLayout.rowHeight)
+                    .onChange(of: model.cursor.index) { index in
+                        guard rows.indices.contains(index) else { return }
+                        proxy.scrollTo(rows[index].id)
+                    }
+                    .onAppear {
+                        guard rows.indices.contains(model.cursor.index) else { return }
+                        proxy.scrollTo(rows[model.cursor.index].id)
+                    }
+            }
+        }
     }
 
     private var header: some View {
@@ -96,7 +121,7 @@ struct OverlayCard: View {
         .frame(height: OverlayLayout.rowHeight)
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(selected ? Color.white.opacity(0.14) : .clear)
+                .fill(selected ? (row.accent?.opacity(0.28) ?? Color.white.opacity(0.14)) : .clear)
         )
         .padding(.horizontal, 6)
     }

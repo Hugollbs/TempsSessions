@@ -114,12 +114,13 @@ final class OverlayController {
         }
         let spent = ProjectTime.perStep(sessions, now: Date())
         let running = sessions.last(where: { $0.isRunning })?.task?.stepID
-        let project = Color(hex: SessionCategory.project.colorHex)
         var toResume: Int?
         let rows = currentTasks.enumerated().map { index, task -> OverlayRow in
             let step = task.ref.stepID
             var parts = [task.ref.projectName]
             if let time = spent[step], time >= 60 { parts.append("déjà \(DurationFormat.short(time))") }
+            // Chaque projet a sa couleur dans Project ; sans elle (ancien serveur), la couleur de la catégorie.
+            let project = Color(hex: task.colorHex ?? SessionCategory.project.colorHex)
             var symbol = "circle"
             var tint = project
             if running == step {
@@ -138,7 +139,7 @@ final class OverlayController {
                 break
             }
             return OverlayRow(id: "\(step)", title: task.ref.stepTitle, subtitle: parts.joined(separator: " · "),
-                              trailing: Self.demandText(task.demand), symbol: symbol, tint: tint)
+                              trailing: Self.demandText(task.demand), symbol: symbol, tint: tint, accent: project)
         }
         // Une étape laissée « à reprendre » est présélectionnée : c'est la suite logique.
         model.show(title: "Project", subtitle: note ?? "Que fais-tu ?", state: .rows(rows),

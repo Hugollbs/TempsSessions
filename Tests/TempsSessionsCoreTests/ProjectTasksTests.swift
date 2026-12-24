@@ -7,8 +7,8 @@ final class ProjectTasksTests: XCTestCase {
         Data(#"{"today":"2026-12-11","projects":[\#(projects)],"notebook":""}"#.utf8)
     }
 
-    private func project(id: Int, name: String, demand: Double?, steps: [(Int, String)]) -> String {
-        let demandField = demand.map { #""demand":\#($0),"# } ?? ""
+    private func project(id: Int, name: String, demand: Double?, steps: [(Int, String)], color: String? = nil) -> String {
+        let demandField = (demand.map { #""demand":\#($0),"# } ?? "") + (color.map { #""color":"\#($0)","# } ?? "")
         let list = steps.map { #"{"id":\#($0.0),"title":"\#($0.1)","note":""}"# }.joined(separator: ",")
         return #"{"id":\#(id),"name":"\#(name)",\#(demandField)"steps":[\#(list)],"autre":1}"#
     }
@@ -50,10 +50,20 @@ final class ProjectTasksTests: XCTestCase {
         XCTAssertEqual(try ProjectContext.tasks(from: data).map(\.ref.projectName), ["Abeille", "zebre"])
     }
 
-    func testLaListeEstLimitee() throws {
+    func testLaCouleurDuProjetEstLue() throws {
+        let data = context([
+            project(id: 1, name: "Rose", demand: 2, steps: [(1, "a")], color: "#eb6f92"),
+            project(id: 2, name: "Sans", demand: 1, steps: [(2, "b")]),
+            project(id: 3, name: "Cassee", demand: 0.5, steps: [(3, "c")], color: "rouge"),
+        ].joined(separator: ","))
+        XCTAssertEqual(try ProjectContext.tasks(from: data).map(\.colorHex), [0xEB6F92, nil, nil])
+    }
+
+    func testTousLesProjetsSontProposesParDefaut() throws {
         let many = (1...12).map { project(id: $0, name: "P\($0)", demand: Double($0), steps: [($0 * 10, "s")]) }
         let data = context(many.joined(separator: ","))
-        XCTAssertEqual(try ProjectContext.tasks(from: data).count, 8)
+        XCTAssertEqual(try ProjectContext.tasks(from: data).count, 12)
+        XCTAssertEqual(try ProjectContext.tasks(from: data).first?.ref.projectName, "P12")
         XCTAssertEqual(try ProjectContext.tasks(from: data, limit: 3).map(\.ref.projectName), ["P12", "P11", "P10"])
         XCTAssertEqual(try ProjectContext.tasks(from: data, limit: 0).count, 0)
     }
