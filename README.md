@@ -111,8 +111,8 @@ Les heures affichées sont dans le fuseau de ton Mac.
 Prérequis : macOS 13 ou plus, et Xcode (ou ses outils en ligne de commande) pour compiler.
 
 ```bash
-git clone https://github.com/Hugollbs/temps-sessions.git
-cd temps-sessions
+git clone https://github.com/Hugollbs/TempsSessions.git
+cd TempsSessions
 ./scripts/build-app.sh
 ```
 
