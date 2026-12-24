@@ -8,17 +8,19 @@ enum OverlayPreviewRenderer {
     static func render(to fileURL: URL) throws {
         let project = Color(hex: SessionCategory.project.colorHex)
         let green = Color(hex: 0x30D158)
+        // Couleurs de projets (palette de Project), une par ligne.
+        let rose = Color(hex: 0xEB6F92), gold = Color(hex: 0xF6C177), foam = Color(hex: 0x9CCFD8), iris = Color(hex: 0xC4A7E7)
 
         let list = OverlayModel()
         list.show(title: "Project", subtitle: "Que fais-tu ?", state: .rows([
             OverlayRow(id: "1", title: "Rédiger le rapport de TP", subtitle: "Projet exemple · déjà 1 h 20 · à reprendre",
-                       trailing: "3,2 h/j", symbol: "arrow.clockwise.circle.fill", tint: project),
+                       trailing: "3,2 h/j", symbol: "arrow.clockwise.circle.fill", tint: rose, accent: rose),
             OverlayRow(id: "2", title: "Lire le sujet du projet long", subtitle: "Autre projet", trailing: "1,5 h/j",
-                       symbol: "circle", tint: project),
+                       symbol: "circle", tint: foam, accent: foam),
             OverlayRow(id: "3", title: "Préparer l'oral", subtitle: "Troisième projet · en cours", trailing: "0,8 h/j",
-                       symbol: "play.fill", tint: project),
+                       symbol: "play.fill", tint: gold, accent: gold),
             OverlayRow(id: "4", title: "Envoyer le dossier d'inscription", subtitle: "Démarches · terminé, à valider dans Project",
-                       trailing: nil, symbol: "checkmark.circle.fill", tint: green),
+                       trailing: nil, symbol: "checkmark.circle.fill", tint: green, accent: iris),
         ]), footer: "↑↓ choisir · ⏎ lancer · esc fermer", selected: 0)
 
         let question = OverlayModel()

@@ -11,6 +11,8 @@ struct OverlayRow: Identifiable, Equatable {
     /// Symbole SF affiché devant la ligne.
     let symbol: String
     let tint: Color
+    /// Couleur de la surbrillance quand la ligne est sélectionnée (celle du projet). `nil` : blanc discret.
+    var accent: Color? = nil
 }
 
 /// Ce que le panneau affiche. Indépendant de la fenêtre : on peut le rendre en image pour le vérifier.
@@ -59,8 +61,13 @@ enum OverlayLayout {
     /// Marge pour l'ombre autour de la carte.
     static let shadowMargin: CGFloat = 20
 
+    /// Au-delà, la liste défile : 17 projets × 46 pt dépasseraient d'un petit écran.
+    static let maxVisibleRows = 9
+
+    static func visibleRows(_ rows: Int) -> Int { min(rows, maxVisibleRows) }
+
     static func cardHeight(rows: Int) -> CGFloat {
-        let body = rows > 0 ? CGFloat(rows) * rowHeight : messageHeight
+        let body = rows > 0 ? CGFloat(visibleRows(rows)) * rowHeight : messageHeight
         return headerHeight + body + footerHeight + verticalPadding
     }
 
